@@ -24,8 +24,6 @@ const SIDEBAR_PATHS = new Set([
     '/portal/jobs',
     '/portal/notifications',
     '/portal/reports',
-    '/portal/reports/driver-performance',
-    '/portal/reports/pa-attendance',
     '/portal/sos',
     '/portal/settings',
     '/team/dashboard',
@@ -268,10 +266,9 @@ const ROUTE_CRUMB_MAP = [
         ],
     },
     {
-        match: /^\/portal\/reports\/([^/]+)$/,
-        crumbs: (_, [id]) => [
-            { label: 'Reports', to: '/portal/reports' },
-            { label: decodeURIComponent(id) },
+        match: /^\/portal\/reports$/,
+        crumbs: () => [
+            { label: 'Reports' },
         ],
     },
     {

@@ -1,23 +1,34 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { getCompanyAdminById, getCompanyById } from '../services/companyService'
-import { getAdminMonthlyReport } from '../services/adminReportService'
+import {
+  filterReportByFleet,
+  getAdminReport,
+  monthInputValue,
+  monthLabel,
+} from '../services/adminReportService'
 
 /** @type {{
   key: string | null,
+  year: number | null,
+  month: number | null,
+  fleet: string,
+  activeTab: string,
   companyId: string | null,
   companyName: string,
   data: object | null,
-  roster: { totalDrivers: number | null, totalPas: number | null },
   error: string | null,
   isFetching: boolean,
 }} */
 let store = {
   key: null,
+  year: null,
+  month: null,
+  fleet: 'all',
+  activeTab: 'operations',
   companyId: null,
   companyName: '',
   data: null,
-  roster: { totalDrivers: null, totalPas: null },
   error: null,
   isFetching: false,
 }
@@ -38,23 +49,29 @@ function getSnapshot() {
   return store
 }
 
-/** Month-only key — role is filtered in the UI from the full staff list. */
 function reportKey({ year, month }) {
   return `${year}-${month}`
+}
+
+function defaultMonth() {
+  const now = new Date()
+  return { year: now.getFullYear(), month: now.getMonth() + 1 }
 }
 
 async function fetchAdminReport({ year, month, background = false } = {}) {
   const key = reportKey({ year, month })
   if (fetchPromise && fetchKey === key) return fetchPromise
 
-  const samePeriod = store.key === key && store.data !== null
+  const hasAnyCache = store.data !== null
 
   store = {
     ...store,
+    year,
+    month,
     isFetching: true,
-    // Keep roster across month changes; clear period payload until the new month arrives.
-    data: samePeriod ? store.data : null,
-    ...(background ? {} : { error: null }),
+    // Keep previous payload visible while loading another month (compliance stays up too).
+    data: store.data,
+    ...(background || hasAnyCache ? {} : { error: null }),
   }
   emit()
 
@@ -76,22 +93,26 @@ async function fetchAdminReport({ year, month, background = false } = {}) {
         throw Object.assign(new Error('No company linked to your account.'), { code: 'NO_COMPANY' })
       }
 
-      // Always load all roles; UI filters Driver / PA client-side.
       const [company, data] = await Promise.all([
         getCompanyById(companyId),
-        getAdminMonthlyReport(companyId, { year, month, role: 'all' }),
+        getAdminReport(companyId, { year, month }),
       ])
 
       if (fetchKey !== runKey) return
 
       store = {
+        ...store,
         key,
+        year,
+        month,
         companyId,
-        companyName: company?.company_name || '',
-        data,
-        roster: {
-          totalDrivers: data?.stats?.totalDrivers ?? null,
-          totalPas: data?.stats?.totalPas ?? null,
+        companyName: company?.company_name || data?.meta?.companyName || '',
+        data: {
+          ...data,
+          meta: {
+            ...data.meta,
+            companyName: company?.company_name || data?.meta?.companyName || '',
+          },
         },
         error: null,
         isFetching: false,
@@ -99,18 +120,20 @@ async function fetchAdminReport({ year, month, background = false } = {}) {
     } catch (e) {
       if (fetchKey !== runKey) return
       const msg = e?.message || 'Could not load report.'
-      const hasCacheForKey = store.data !== null && store.key === key
-      if (hasCacheForKey && background) {
-        store = { ...store, isFetching: false }
-      } else if (hasCacheForKey && !background) {
-        store = { ...store, error: msg, isFetching: false }
+      if (store.data !== null && background) {
+        store = { ...store, year, month, isFetching: false }
+      } else if (store.data !== null) {
+        // Keep stale tabs visible; surface error for retry.
+        store = { ...store, year, month, error: msg, isFetching: false }
       } else {
         store = {
+          ...store,
           key,
+          year,
+          month,
           companyId: store.companyId,
           companyName: store.companyName,
           data: null,
-          roster: store.roster,
           error: msg,
           isFetching: false,
         }
@@ -127,14 +150,17 @@ async function fetchAdminReport({ year, month, background = false } = {}) {
   return fetchPromise
 }
 
-/** Clear cached admin report (e.g. on logout). */
+/** Clear cached report (e.g. on logout). */
 export function clearAdminReportCache() {
   store = {
     key: null,
+    year: null,
+    month: null,
+    fleet: 'all',
+    activeTab: 'operations',
     companyId: null,
     companyName: '',
     data: null,
-    roster: { totalDrivers: null, totalPas: null },
     error: null,
     isFetching: false,
   }
@@ -143,36 +169,94 @@ export function clearAdminReportCache() {
   emit()
 }
 
+/** Force the next visit to fetch fresh data for the current key. */
+export function invalidateAdminReportCache() {
+  store = { ...store, data: null, error: null }
+  fetchPromise = null
+  fetchKey = null
+  emit()
+}
+
 /**
- * Stale-while-revalidate monthly report for the admin portal.
- * Cached by month only; role filtering is done in the page.
+ * Monthly admin report.
+ * Cached by month (module store) — revisit shows data immediately and refreshes in background.
+ * Fleet / active tab are also kept so filters survive navigation.
  */
-export function useAdminReport({ year, month }) {
+export function useAdminReport() {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot)
+
+  const year = snapshot.year ?? defaultMonth().year
+  const month = snapshot.month ?? defaultMonth().month
+  const fleet = snapshot.fleet || 'all'
+  const activeTab = snapshot.activeTab || 'operations'
   const key = reportKey({ year, month })
-  const cacheHit = snapshot.key === key && snapshot.data !== null
+  const periodReady = snapshot.key === key && snapshot.data !== null
+  const hasCache = snapshot.data !== null
 
   useEffect(() => {
     fetchAdminReport({
       year,
       month,
-      background: store.key === key && store.data !== null,
+      background: store.data !== null,
     })
   }, [year, month, key])
+
+  const setMonth = useCallback((nextYear, nextMonth) => {
+    const y = Number(nextYear)
+    const m = Number(nextMonth)
+    if (!y || !m) return
+    store = { ...store, year: y, month: m }
+    emit()
+  }, [])
+
+  const setMonthValue = useCallback(
+    (value) => {
+      const [y, m] = String(value || '').split('-').map(Number)
+      if (!y || !m) return
+      setMonth(y, m)
+    },
+    [setMonth],
+  )
+
+  const setFleet = useCallback((nextFleet) => {
+    store = { ...store, fleet: nextFleet || 'all' }
+    emit()
+  }, [])
+
+  const setActiveTab = useCallback((tabId) => {
+    store = { ...store, activeTab: tabId || 'operations' }
+    emit()
+  }, [])
 
   const reload = useCallback(
     () => fetchAdminReport({ year, month, background: false }),
     [year, month],
   )
 
+  const data = useMemo(() => {
+    if (!snapshot.data) return null
+    return filterReportByFleet(snapshot.data, fleet)
+  }, [snapshot.data, fleet])
+
   return {
-    companyId: cacheHit || snapshot.roster.totalDrivers != null ? snapshot.companyId : null,
-    companyName: cacheHit ? snapshot.companyName : snapshot.companyName || '',
-    data: cacheHit ? snapshot.data : null,
-    roster: snapshot.roster,
-    loading: !cacheHit && snapshot.error === null,
-    refreshing: snapshot.isFetching && cacheHit,
-    error: cacheHit || snapshot.key === key ? snapshot.error : null,
+    year,
+    month,
+    monthValue: monthInputValue(year, month),
+    periodLabel: monthLabel(year, month),
+    fleet,
+    activeTab,
+    setMonth,
+    setMonthValue,
+    setFleet,
+    setActiveTab,
+    companyId: snapshot.companyId,
+    companyName: data?.meta?.companyName || snapshot.companyName || '',
+    data,
+    // First visit only — never blank the UI when switching months.
+    loading: !hasCache && snapshot.error === null,
+    refreshing: snapshot.isFetching && hasCache,
+    periodReady,
+    error: hasCache || snapshot.error ? snapshot.error : null,
     reload,
   }
 }

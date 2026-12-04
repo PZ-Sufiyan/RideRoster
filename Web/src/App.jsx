@@ -47,8 +47,6 @@ import Admin_SOSPage from './users/admin/pages/sos/sos';
 import Admin_SOSDetail from './users/admin/pages/sos/sos_detail';
 import Admin_Settings from './users/admin/pages/settings/setting';
 import Admin_Report from './users/admin/pages/reports/report';
-import Admin_DriverReport from './users/admin/pages/reports/driver_report';
-import Admin_PAReport from './users/admin/pages/reports/pa_report';
 
 import RegistrationFlow from './users/admin/pages/register_company/registration_flow';
 import PendingApproval from './users/admin/pages/register_company/pending_approval';
@@ -193,9 +191,8 @@ function App() {
                 <Route path="/portal/jobs/:id" element={<Admin_JobDetail />} />
                 <Route path="/portal/notifications" element={<Admin_Notifications />} />
                 <Route path="/portal/reports" element={<Admin_Report />} />
+                <Route path="/portal/d-report" element={<Navigate to="/portal/reports" replace />} />
                 <Route path="/portal/terms" element={<Admin_Terms />} />
-                <Route path="/portal/reports/driver-performance" element={<Admin_DriverReport />} />
-                <Route path="/portal/reports/pa-attendance" element={<Admin_PAReport />} />
                 <Route path="/portal/sos" element={<Admin_SOSPage />} />
                 <Route path="/portal/sos/:id" element={<Admin_SOSDetail />} />
                 <Route path="/portal/settings" element={<Admin_Settings />} />

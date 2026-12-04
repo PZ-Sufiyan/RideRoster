@@ -11,8 +11,6 @@ import { clearJobsListCache } from '../hooks/useJobsList';
 import { clearNotificationsListCache } from '../hooks/useNotificationsList';
 import { clearAdminDashboardCache } from '../hooks/useAdminDashboard';
 import { clearAdminReportCache } from '../hooks/useAdminReport';
-import { clearAdminDriverReportCache } from '../hooks/useAdminDriverReport';
-import { clearAdminPaReportCache } from '../hooks/useAdminPaReport';
 import { clearCompanyAdminAccessCache } from '../services/companyAccessService';
 import { useSubAdminPermissions } from '../context/subAdminPermissionsContext';
 import { SIDEBAR_MENU_CONFIGS } from './sidebarMenuConfig';
@@ -186,8 +184,6 @@ const Sidebar = ({ isOpen, onClose }) => {
                                 clearNotificationsListCache();
                                 clearAdminDashboardCache();
                                 clearAdminReportCache();
-                                clearAdminDriverReportCache();
-                                clearAdminPaReportCache();
                                 clearCompanyAdminAccessCache();
                                 await supabase.auth.signOut();
                                 localStorage.clear();
