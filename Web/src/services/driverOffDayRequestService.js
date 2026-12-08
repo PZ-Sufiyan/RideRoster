@@ -1,11 +1,17 @@
 import { supabase } from '../lib/supabaseClient'
+import { supabaseAdmin } from '../lib/supabaseAdmin'
 import { getCompanyAdminById } from './companyService'
+import { getSubAdminById } from './subAdminService'
 import { notifyLeaveRequestDecision } from './userNotificationService'
+import { PORTAL_JOB_EVENT } from './jobNotificationService'
+import { isJobCompleted } from './jobService'
 
 const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 
 export const USER_ROLE_DRIVER = 'driver'
 export const USER_ROLE_PA = 'passenger_assistant'
+
+export const LEAVE_REASSIGNMENT_REASON = 'leave_approved'
 
 /**
  * Weekday keys (mon…sun) that occur at least once between start and end (local calendar dates).
@@ -55,12 +61,343 @@ async function getCompanyIdForCurrentAdmin() {
     throw err
   }
   const admin = await getCompanyAdminById(uid)
-  if (!admin?.company_id) {
-    const err = new Error('No company linked to your account')
-    err.code = 'NO_COMPANY'
-    throw err
+  if (admin?.company_id) return admin.company_id
+
+  const sub = await getSubAdminById(uid)
+  if (sub?.company_id) return sub.company_id
+
+  const err = new Error('No company linked to your account')
+  err.code = 'NO_COMPANY'
+  throw err
+}
+
+function formatPersonName(first, last) {
+  return [first, last].filter(Boolean).join(' ').trim()
+}
+
+function formatJobName(job) {
+  const name = String(job?.job_name || '').trim()
+  return name || 'a job'
+}
+
+function isActiveAssignedJob(job) {
+  if (!job) return false
+  const status = String(job.status || '').trim().toLowerCase()
+  if (status === 'cancelled' || status === 'canceled') return false
+  if (isJobCompleted(job)) return false
+  return true
+}
+
+async function loadRequesterDisplayName(leaveRow) {
+  const userId = leaveRow?.user_id
+  const role = String(leaveRow?.user_role || '').toLowerCase()
+  if (!userId) return role === USER_ROLE_PA ? 'Passenger Assistant' : 'Driver'
+
+  if (role === USER_ROLE_PA) {
+    const { data } = await supabaseAdmin
+      .from('passenger_assistant')
+      .select('first_name, surname')
+      .eq('id', userId)
+      .maybeSingle()
+    return formatPersonName(data?.first_name, data?.surname) || 'Passenger Assistant'
   }
-  return admin.company_id
+
+  const { data } = await supabaseAdmin
+    .from('drivers')
+    .select('first_name, last_name')
+    .eq('id', userId)
+    .maybeSingle()
+  return formatPersonName(data?.first_name, data?.last_name) || 'Driver'
+}
+
+async function loadActiveJobsForLeaveStaff(leaveRow) {
+  const userId = leaveRow?.user_id
+  const role = String(leaveRow?.user_role || '').toLowerCase()
+  if (!userId) return []
+
+  let query = supabaseAdmin
+    .from('jobs')
+    .select(
+      'id, company_id, job_name, client_school_name, internal_job_id, status, semester_start, semester_end, assigned_driver_id, assigned_pa_id, driver_approval_status',
+    )
+    .neq('status', 'cancelled')
+    .neq('status', 'canceled')
+    .neq('status', 'completed')
+
+  if (role === USER_ROLE_PA) {
+    query = query.eq('assigned_pa_id', userId)
+  } else {
+    query = query
+      .eq('assigned_driver_id', userId)
+      .eq('driver_approval_status', 'accepted')
+  }
+
+  const { data, error } = await query
+  if (error) throw error
+
+  return (data || []).filter(isActiveAssignedJob)
+}
+
+async function clearDriverFromJob(jobId) {
+  const now = new Date().toISOString()
+  const { error } = await supabaseAdmin
+    .from('jobs')
+    .update({
+      assigned_driver_id: null,
+      driver_approval_status: null,
+      driver_counter_offer_pay: null,
+      updated_at: now,
+    })
+    .eq('id', jobId)
+  if (error) throw error
+}
+
+async function clearPaFromJob(jobId) {
+  const now = new Date().toISOString()
+  const { error } = await supabaseAdmin
+    .from('jobs')
+    .update({
+      assigned_pa_id: null,
+      updated_at: now,
+    })
+    .eq('id', jobId)
+  if (error) throw error
+}
+
+async function loadCompanyPortalUserIds(companyId) {
+  if (!companyId) return []
+  const [adminsRes, subsRes] = await Promise.all([
+    supabaseAdmin.from('company_admins').select('id').eq('company_id', companyId),
+    supabaseAdmin.from('sub_admins').select('id').eq('company_id', companyId),
+  ])
+  if (adminsRes.error) throw adminsRes.error
+  if (subsRes.error) throw subsRes.error
+  return [...new Set([
+    ...(adminsRes.data || []).map((r) => r.id),
+    ...(subsRes.data || []).map((r) => r.id),
+  ].filter(Boolean))]
+}
+
+async function pushPortalNotification({ companyId, title, body, type, notificationId, referenceId }) {
+  const pushApiUrl = (import.meta.env.VITE_PUSH_API_URL || '').replace(/\/$/, '')
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+  const accessToken = session?.access_token
+  if (!accessToken || !pushApiUrl || !companyId) return
+
+  const userIds = await loadCompanyPortalUserIds(companyId)
+  for (const userId of userIds) {
+    try {
+      await fetch(`${pushApiUrl}/notify/user-notification`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          user_id: userId,
+          title,
+          body,
+          data: {
+            type,
+            notification_id: String(notificationId || ''),
+            reference_id: String(referenceId || ''),
+          },
+        }),
+      })
+    } catch (err) {
+      console.warn('Leave job-removal portal push failed:', err?.message || err)
+    }
+  }
+}
+
+async function insertLeaveDriverReassignmentAlert({
+  companyId,
+  driverId,
+  job,
+  personName,
+  leaveRequestId,
+}) {
+  const jobName = formatJobName(job)
+  const title = 'Job Reassignment Required'
+  const body = `Leave approved for ${personName}. Removed from ${jobName}. Assign a new driver.`
+  const payload = {
+    event: 'job_reassignment',
+    reason: LEAVE_REASSIGNMENT_REASON,
+    requires_reassignment: true,
+    leave_request_id: leaveRequestId,
+    driver_name: personName,
+    job_id: job.id,
+    job_name: jobName,
+  }
+
+  const base = {
+    company_id: companyId,
+    driver_id: driverId,
+    vehicle_id: null,
+    job_id: job.id,
+    reason: LEAVE_REASSIGNMENT_REASON,
+    fleet: null,
+    title,
+    body,
+    payload,
+  }
+
+  const { data: notification, error: notifyErr } = await supabaseAdmin
+    .from('job_reassignment_alerts')
+    .insert({
+      ...base,
+      record_type: 'notification',
+      status: 'sent',
+    })
+    .select('id')
+    .single()
+  if (notifyErr) throw notifyErr
+
+  const { data: existing, error: existingErr } = await supabaseAdmin
+    .from('job_reassignment_alerts')
+    .select('id')
+    .eq('job_id', job.id)
+    .eq('record_type', 'tracking')
+    .eq('status', 'open')
+    .maybeSingle()
+  if (existingErr) throw existingErr
+
+  const now = new Date().toISOString()
+  if (existing?.id) {
+    const { error } = await supabaseAdmin
+      .from('job_reassignment_alerts')
+      .update({
+        title,
+        body,
+        payload,
+        last_notified_at: now,
+      })
+      .eq('id', existing.id)
+    if (error) throw error
+  } else {
+    const { error } = await supabaseAdmin
+      .from('job_reassignment_alerts')
+      .insert({
+        ...base,
+        record_type: 'tracking',
+        status: 'open',
+        last_notified_at: now,
+      })
+    if (error) throw error
+  }
+
+  await pushPortalNotification({
+    companyId,
+    title,
+    body,
+    type: 'job_reassignment',
+    notificationId: notification?.id,
+    referenceId: job.id,
+  })
+
+  return notification
+}
+
+async function insertLeavePaRemovedPortalEvent({
+  companyId,
+  paId,
+  job,
+  personName,
+  leaveRequestId,
+}) {
+  const jobName = formatJobName(job)
+  const title = 'PA Removed:'
+  const body = `Leave approved for ${personName}. Removed from ${jobName}. Assign a new PA.`
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+
+  const { data, error } = await supabaseAdmin
+    .from('job_event_notifications')
+    .insert({
+      company_id: companyId,
+      job_id: job.id,
+      pa_id: paId,
+      actor_id: session?.user?.id || null,
+      event_type: PORTAL_JOB_EVENT.PA_REMOVED,
+      title,
+      body,
+      payload: {
+        event: PORTAL_JOB_EVENT.PA_REMOVED,
+        reason: LEAVE_REASSIGNMENT_REASON,
+        leave_request_id: leaveRequestId,
+        pa_name: personName,
+        job_name: jobName,
+      },
+    })
+    .select('id')
+    .single()
+  if (error) throw error
+
+  await pushPortalNotification({
+    companyId,
+    title,
+    body,
+    type: 'job_event',
+    notificationId: data?.id,
+    referenceId: job.id,
+  })
+
+  return data
+}
+
+/**
+ * Hard-unassign driver/PA from active jobs when leave is approved.
+ * Admin alerts only when at least one job was cleared.
+ */
+async function unassignFromJobsOnLeaveApproved(leaveRow) {
+  const role = String(leaveRow?.user_role || '').toLowerCase()
+  const userId = leaveRow?.user_id
+  if (!userId) return []
+
+  const jobs = await loadActiveJobsForLeaveStaff(leaveRow)
+  if (!jobs.length) return []
+
+  const personName = await loadRequesterDisplayName(leaveRow)
+  const removed = []
+
+  for (const job of jobs) {
+    try {
+      if (role === USER_ROLE_PA) {
+        await clearPaFromJob(job.id)
+        if (job.company_id) {
+          await insertLeavePaRemovedPortalEvent({
+            companyId: job.company_id,
+            paId: userId,
+            job,
+            personName,
+            leaveRequestId: leaveRow.id,
+          })
+        }
+      } else {
+        await clearDriverFromJob(job.id)
+        if (job.company_id) {
+          await insertLeaveDriverReassignmentAlert({
+            companyId: job.company_id,
+            driverId: userId,
+            job,
+            personName,
+            leaveRequestId: leaveRow.id,
+          })
+        }
+      }
+      removed.push(job)
+    } catch (err) {
+      console.warn('Leave approve job unassign failed:', {
+        jobId: job.id,
+        error: err?.message || err,
+      })
+    }
+  }
+
+  return removed
 }
 
 function normalizeLeaveRequestRow(row, profileByUserId) {
@@ -115,10 +452,22 @@ export async function updateLeaveRequestStatus(requestId, { status, adminNotes =
     .single()
   if (error) throw error
 
+  // Driver/PA already get Leave Request Approved/Rejected in-app + push.
   try {
     await notifyLeaveRequestDecision(data)
   } catch (notifyErr) {
     console.warn('Leave decision notification failed:', notifyErr?.message || notifyErr)
+  }
+
+  if (String(data?.status || '').toLowerCase() === 'approved') {
+    try {
+      await unassignFromJobsOnLeaveApproved(data)
+    } catch (unassignErr) {
+      console.warn(
+        'Leave approve job unassign failed:',
+        unassignErr?.message || unassignErr,
+      )
+    }
   }
 
   return data

@@ -1,6 +1,7 @@
 -- Run once: allow job_sessions.status values skipped and incomplete.
--- skipped    = morning session never started before morning_end + 30 min
--- incomplete = session started but not completed before the route deadline
+-- skipped    = session never started by scheduled start + 5 min (morning or evening)
+-- incomplete = morning: started but not completed by morning_end + 10
+--              evening: started but not completed by started_at + (morning duration) + 30
 
 alter table public.job_sessions
   drop constraint if exists job_sessions_status_check;

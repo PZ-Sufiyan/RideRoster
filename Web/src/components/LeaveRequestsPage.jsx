@@ -297,7 +297,7 @@ export default function LeaveRequestsPage({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return rows.filter((r) => {
+    const list = rows.filter((r) => {
       const matchQ =
         !q ||
         requesterName(r).toLowerCase().includes(q) ||
@@ -309,6 +309,16 @@ export default function LeaveRequestsPage({
       const role = (r.user_role || '').toLowerCase()
       const matchRole = roleFilter === 'all' || role === roleFilter
       return matchQ && matchSt && matchRole
+    })
+
+    // Pending first by default, then newest within each group.
+    return list.sort((a, b) => {
+      const aPending = (a.status || 'pending').toLowerCase() === 'pending' ? 0 : 1
+      const bPending = (b.status || 'pending').toLowerCase() === 'pending' ? 0 : 1
+      if (aPending !== bPending) return aPending - bPending
+      const aTime = new Date(a.created_at || 0).getTime()
+      const bTime = new Date(b.created_at || 0).getTime()
+      return bTime - aTime
     })
   }, [rows, search, statusFilter, roleFilter])
 

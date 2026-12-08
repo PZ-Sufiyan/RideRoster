@@ -773,8 +773,6 @@ class _NotificationDetailDialog extends StatelessWidget {
               ),
             if (item.jobName != null)
               _DetailRow(label: 'Job', value: item.jobName!),
-            if (item.jobSchool != null && item.jobSchool!.isNotEmpty)
-              _DetailRow(label: 'School', value: item.jobSchool!),
             if (item.documentName != null)
               _DetailRow(label: 'Document', value: item.documentName!),
             if (item.expiryDate != null)

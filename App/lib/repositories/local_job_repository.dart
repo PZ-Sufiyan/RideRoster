@@ -391,19 +391,48 @@ class LocalJobRepository {
     final sessionMap = {for (final s in sessions) s.direction: s};
 
     if (jobRow.hasOutbound) {
-      await _enforceMorningSessionDeadline(
+      await _enforceStartSkipDeadline(
         jobRow: jobRow,
         driverId: driverId,
         todayDate: todayDate,
-        outbound: sessionMap['outbound'],
+        direction: 'outbound',
+        session: sessionMap['outbound'],
         now: current,
       );
     }
 
     if (jobRow.hasInbound) {
-      await _enforceEveningSessionDeadline(
+      await _enforceStartSkipDeadline(
         jobRow: jobRow,
-        inbound: sessionMap['inbound'],
+        driverId: driverId,
+        todayDate: todayDate,
+        direction: 'inbound',
+        session: sessionMap['inbound'],
+        now: current,
+      );
+    }
+
+    // Re-read after skips so incomplete checks see updated statuses.
+    final sessionsAfter =
+        await (_db.select(_db.sessionsLocal)..where(
+              (t) =>
+                  t.jobId.equals(jobRow.id) & t.sessionDate.equals(todayDate),
+            ))
+            .get();
+    final sessionMapAfter = {for (final s in sessionsAfter) s.direction: s};
+
+    if (jobRow.hasOutbound) {
+      await _enforceMorningIncompleteDeadline(
+        jobRow: jobRow,
+        outbound: sessionMapAfter['outbound'],
+        now: current,
+      );
+    }
+
+    if (jobRow.hasInbound) {
+      await _enforceEveningIncompleteDeadline(
+        jobRow: jobRow,
+        inbound: sessionMapAfter['inbound'],
         now: current,
       );
     }
@@ -411,34 +440,36 @@ class LocalJobRepository {
     await SyncScheduler.flushIfOnline();
   }
 
-  Future<void> _enforceMorningSessionDeadline({
+  Future<void> _enforceStartSkipDeadline({
     required JobsCacheData jobRow,
     required String driverId,
     required String todayDate,
-    required SessionsLocalData? outbound,
+    required String direction,
+    required SessionsLocalData? session,
     required DateTime now,
   }) async {
-    if (!SessionSchedule.isPastMorningDeadline(jobRow.morningEndTime, now)) {
+    if (!SessionSchedule.isPastStartSkipDeadline(
+      direction: direction,
+      morningStartTime: jobRow.morningStartTime,
+      eveningStartTime: jobRow.eveningStartTime,
+      now: now,
+    )) {
       return;
     }
 
-    if (outbound != null && SessionSchedule.isTerminalStatus(outbound.status)) {
+    if (session != null && SessionSchedule.isTerminalStatus(session.status)) {
       return;
     }
 
-    if (outbound != null &&
-        SessionSchedule.morningWasStarted(outbound.status)) {
+    // Local rows always have a startedAt default; use status as source of truth.
+    if (session != null &&
+        SessionSchedule.morningWasStarted(session.status)) {
+      return;
+    }
+
+    if (session != null) {
       await _markSessionStatusLocally(
-        localSessionId: outbound.localId,
-        status: 'incomplete',
-        note: SessionSchedule.morningIncompleteNote,
-      );
-      return;
-    }
-
-    if (outbound != null) {
-      await _markSessionStatusLocally(
-        localSessionId: outbound.localId,
+        localSessionId: session.localId,
         status: 'skipped',
         note: SessionSchedule.skippedNote,
       );
@@ -449,12 +480,32 @@ class LocalJobRepository {
       jobId: jobRow.id,
       driverId: driverId,
       todayDate: todayDate,
-      direction: 'outbound',
+      direction: direction,
       note: SessionSchedule.skippedNote,
     );
   }
 
-  Future<void> _enforceEveningSessionDeadline({
+  Future<void> _enforceMorningIncompleteDeadline({
+    required JobsCacheData jobRow,
+    required SessionsLocalData? outbound,
+    required DateTime now,
+  }) async {
+    if (!SessionSchedule.isPastMorningDeadline(jobRow.morningEndTime, now)) {
+      return;
+    }
+
+    if (outbound == null) return;
+    if (SessionSchedule.isTerminalStatus(outbound.status)) return;
+    if (!SessionSchedule.morningWasStarted(outbound.status)) return;
+
+    await _markSessionStatusLocally(
+      localSessionId: outbound.localId,
+      status: 'incomplete',
+      note: SessionSchedule.morningIncompleteNote,
+    );
+  }
+
+  Future<void> _enforceEveningIncompleteDeadline({
     required JobsCacheData jobRow,
     required SessionsLocalData? inbound,
     required DateTime now,

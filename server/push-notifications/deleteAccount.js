@@ -66,7 +66,7 @@ function formatVehicleLabel(vehicle) {
 
 function formatJobNames(jobs) {
   const names = (jobs || []).map(
-    (job) => job.job_name?.trim() || job.internal_job_id || 'a job',
+    (job) => job.job_name?.trim() || 'a job',
   )
   if (!names.length) return ''
   if (names.length === 1) return `"${names[0]}"`
@@ -422,10 +422,7 @@ async function notifyPaClosed(supabase, { pa, user, removedJobs }) {
 
     for (const job of removedJobs || []) {
       const jobName = job.job_name?.trim() || 'a job'
-      const school = job.client_school_name?.trim() || ''
-      const adminJobBody = school
-        ? `${paName} deleted their account and was removed from "${jobName}" at ${school}.`
-        : `${paName} deleted their account and was removed from "${jobName}".`
+      const adminJobBody = `${paName} deleted their account and was removed from "${jobName}".`
 
       if (job.company_id || companyId) {
         await notifyPaPortalEvent(supabase, {
@@ -440,9 +437,7 @@ async function notifyPaClosed(supabase, { pa, user, removedJobs }) {
             source: 'self_service',
             reason: 'account_deleted',
             job_id: job.id,
-            job_name: job.job_name || null,
-            client_school_name: school || null,
-            internal_job_id: job.internal_job_id ?? null,
+            job_name: jobName,
           },
           notifyPortalUsersPush,
         })

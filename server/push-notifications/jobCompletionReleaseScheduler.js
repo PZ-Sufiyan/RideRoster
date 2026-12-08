@@ -62,10 +62,10 @@ function formatDriverName(driver) {
   return [driver?.first_name, driver?.last_name].filter(Boolean).join(' ').trim() || 'Driver'
 }
 
-function formatJobLabel(job) {
-  if (job?.internal_job_id) return String(job.internal_job_id)
-  if (job?.job_name) return String(job.job_name)
-  return job?.id ? `Job ${String(job.id).slice(0, 8)}` : 'a job'
+/** Visible notification label: job_name only. */
+function formatJobName(job) {
+  const name = String(job?.job_name || '').trim()
+  return name || 'a job'
 }
 
 function formatPaName(pa) {
@@ -110,23 +110,16 @@ async function notifyJobCompletedDriverReleased(supabase, { job, driverId, drive
   if (!driverRow?.id) return null
 
   const driverName = formatDriverName(driverRow)
-  const jobLabel = formatJobLabel(job)
-  const jobName = job.job_name?.trim() || jobLabel
-  const school = job.client_school_name?.trim() || ''
+  const jobName = formatJobName(job)
   const payload = {
     event: 'job_completed',
     driver_name: driverName,
     job_id: job.id,
-    job_name: job.job_name || null,
-    job_label: jobLabel,
-    client_school_name: school || null,
-    internal_job_id: job.internal_job_id ?? null,
+    job_name: jobName,
   }
 
   if (job.company_id) {
-    const portalBody = school
-      ? `${jobLabel} at ${school} is completed. ${driverName} is now available for other jobs.`
-      : `${jobLabel} is completed. ${driverName} is now available for other jobs.`
+    const portalBody = `${jobName} is completed. ${driverName} is now available for other jobs.`
 
     const { error: portalErr } = await supabase
       .from('job_event_notifications')
@@ -146,9 +139,7 @@ async function notifyJobCompletedDriverReleased(supabase, { job, driverId, drive
   }
 
   const driverTitle = 'Job Completed'
-  const driverBody = school
-    ? `${jobName} at ${school} is completed. You are now available for other jobs.`
-    : `${jobName} is completed. You are now available for other jobs.`
+  const driverBody = `${jobName} is completed. You are now available for other jobs.`
 
   const { data: notification, error: notifyErr } = await supabase
     .from('user_notifications')
@@ -193,23 +184,16 @@ async function notifyJobCompletedPaReleased(supabase, { job, paId, pa = null }) 
   if (!paRow?.id) return null
 
   const paName = formatPaName(paRow)
-  const jobLabel = formatJobLabel(job)
-  const jobName = job.job_name?.trim() || jobLabel
-  const school = job.client_school_name?.trim() || ''
+  const jobName = formatJobName(job)
   const payload = {
     event: 'job_completed',
     pa_name: paName,
     job_id: job.id,
-    job_name: job.job_name || null,
-    job_label: jobLabel,
-    client_school_name: school || null,
-    internal_job_id: job.internal_job_id ?? null,
+    job_name: jobName,
   }
 
   if (job.company_id) {
-    const portalBody = school
-      ? `${jobLabel} at ${school} is completed. ${paName} is now available for other jobs.`
-      : `${jobLabel} is completed. ${paName} is now available for other jobs.`
+    const portalBody = `${jobName} is completed. ${paName} is now available for other jobs.`
 
     const { error: portalErr } = await supabase
       .from('job_event_notifications')
@@ -229,9 +213,7 @@ async function notifyJobCompletedPaReleased(supabase, { job, paId, pa = null }) 
   }
 
   const paTitle = 'Job Completed'
-  const paBody = school
-    ? `${jobName} at ${school} is completed. You are now available for other jobs.`
-    : `${jobName} is completed. You are now available for other jobs.`
+  const paBody = `${jobName} is completed. You are now available for other jobs.`
 
   const { data: notification, error: notifyErr } = await supabase
     .from('user_notifications')

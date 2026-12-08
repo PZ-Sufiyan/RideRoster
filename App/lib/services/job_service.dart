@@ -505,37 +505,63 @@ class JobService {
     final current = now ?? DateTime.now();
     final morningEnd = jobRow['morning_end_time']?.toString();
     final morningStart = jobRow['morning_start_time']?.toString();
+    final eveningStart = jobRow['evening_start_time']?.toString();
     final hasOutbound = jobRow['has_outbound'] == true;
     final hasInbound = jobRow['has_inbound'] == true;
 
+    // Never started → skipped at scheduled start + 5 (both directions).
+    for (final direction in const ['outbound', 'inbound']) {
+      final enabled = direction == 'outbound' ? hasOutbound : hasInbound;
+      if (!enabled) continue;
+      if (!SessionSchedule.isPastStartSkipDeadline(
+        direction: direction,
+        morningStartTime: morningStart,
+        eveningStartTime: eveningStart,
+        now: current,
+      )) {
+        continue;
+      }
+
+      final session = sessionMap[direction];
+      final status = session?['status']?.toString();
+      if (SessionSchedule.isTerminalStatus(status)) continue;
+      if (SessionSchedule.sessionWasStarted(
+        status: status,
+        startedAt: _parseDateTime(session?['started_at']),
+      )) {
+        continue;
+      }
+
+      if (session != null) {
+        await _updateSessionStatusOnServer(
+          sessionId: session['id']?.toString() ?? '',
+          status: 'skipped',
+          note: SessionSchedule.skippedNote,
+        );
+      } else {
+        await _upsertSkippedSessionOnServer(
+          jobDbId: jobDbId,
+          userId: userId,
+          todayDate: todayDate,
+          direction: direction,
+          note: SessionSchedule.skippedNote,
+        );
+      }
+    }
+
+    // Morning started but not finished → incomplete at morning_end + 10.
     if (hasOutbound &&
         SessionSchedule.isPastMorningDeadline(morningEnd, current)) {
       final outbound = sessionMap['outbound'];
       final outboundStatus = outbound?['status']?.toString();
-
-      if (!SessionSchedule.isTerminalStatus(outboundStatus)) {
-        if (outbound != null &&
-            SessionSchedule.morningWasStarted(outboundStatus)) {
-          await _updateSessionStatusOnServer(
-            sessionId: outbound['id']?.toString() ?? '',
-            status: 'incomplete',
-            note: SessionSchedule.morningIncompleteNote,
-          );
-        } else if (outbound != null) {
-          await _updateSessionStatusOnServer(
-            sessionId: outbound['id']?.toString() ?? '',
-            status: 'skipped',
-            note: SessionSchedule.skippedNote,
-          );
-        } else {
-          await _upsertSkippedSessionOnServer(
-            jobDbId: jobDbId,
-            userId: userId,
-            todayDate: todayDate,
-            direction: 'outbound',
-            note: SessionSchedule.skippedNote,
-          );
-        }
+      if (outbound != null &&
+          !SessionSchedule.isTerminalStatus(outboundStatus) &&
+          SessionSchedule.morningWasStarted(outboundStatus)) {
+        await _updateSessionStatusOnServer(
+          sessionId: outbound['id']?.toString() ?? '',
+          status: 'incomplete',
+          note: SessionSchedule.morningIncompleteNote,
+        );
       }
     }
 

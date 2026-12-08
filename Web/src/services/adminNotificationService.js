@@ -176,10 +176,10 @@ function formatPersonName(first, last) {
   return [first, last].filter(Boolean).join(' ').trim()
 }
 
-function formatJobLabel(job) {
-  if (job?.internal_job_id) return `#${job.internal_job_id}`
-  if (job?.job_name) return job.job_name
-  return 'Job'
+/** Visible notification label: job_name only. */
+function formatJobName(job) {
+  const name = String(job?.job_name || '').trim()
+  return name || 'Job'
 }
 
 function formatTimeOfDay(timeValue) {
@@ -232,12 +232,11 @@ function latestExtendedWaitMinutes(notes) {
 function buildSessionStartNotification({ session, job, driver }) {
   if (!session?.id || !session?.started_at || !job?.id) return null
 
-  const jobLabel = formatJobLabel(job)
+  const jobName = formatJobName(job)
   const driverName = formatPersonName(driver?.first_name, driver?.last_name) || 'Driver'
   const directionLabel = getDirectionLabel(session.direction)
   const runTime = getRunTimeLabel(job, session.direction)
   const startedAt = formatAbsoluteDateTime(session.started_at)
-  const school = job.client_school_name || job.job_name || 'the route'
 
   return {
     key: `session-start:${session.id}`,
@@ -248,7 +247,7 @@ function buildSessionStartNotification({ session, job, driver }) {
     IconName: 'MdDirectionsBus',
     iconColor: 'text-[#005580] bg-blue-50',
     title: 'Run Started:',
-    content: `Driver ${driverName} started the ${directionLabel} for ${jobLabel} (${school}). Scheduled run time: ${runTime}. Started at ${startedAt}.`,
+    content: `Driver ${driverName} started the ${directionLabel} for ${jobName}. Scheduled run time: ${runTime}. Started at ${startedAt}.`,
     linkText: 'View Job',
     linkTo: activeNotificationRoutes.job(job.id),
     toastType: 'info',
@@ -611,10 +610,9 @@ function buildJobNotification(job, driverById) {
   const status = String(job.driver_approval_status || '').trim().toLowerCase()
   if (!JOB_RESPONSE_STATUSES.has(status)) return null
 
-  const jobLabel = formatJobLabel(job)
+  const jobName = formatJobName(job)
   const driver = driverById.get(job.assigned_driver_id)
   const driverName = formatPersonName(driver?.first_name, driver?.last_name) || 'Driver'
-  const school = job.client_school_name || job.job_name || 'the route'
   const counterPay = job.driver_counter_offer_pay != null
     ? Number(job.driver_counter_offer_pay).toFixed(2)
     : null
@@ -630,8 +628,8 @@ function buildJobNotification(job, driverById) {
       iconColor: 'text-orange-500 bg-orange-50',
       title: 'Counter-Offer Received:',
       content: counterPay
-        ? `Driver ${driverName} submitted a counter-offer of £${counterPay} for ${jobLabel} (${school}).`
-        : `A counter-offer has been received for ${jobLabel} (${school}).`,
+        ? `Driver ${driverName} submitted a counter-offer of £${counterPay} for ${jobName}.`
+        : `A counter-offer has been received for ${jobName}.`,
       linkText: 'Review Now',
       linkTo: activeNotificationRoutes.counterOffer(job.id),
       toastType: 'warning',
@@ -649,8 +647,8 @@ function buildJobNotification(job, driverById) {
       isNew: false,
       IconName: 'MdCheckCircle',
       iconColor: 'text-green-500 bg-green-50',
-      title: `${jobLabel} Accepted:`,
-      content: `Driver ${driverName} accepted the job request for "${school}".`,
+      title: `${jobName} Accepted:`,
+      content: `Driver ${driverName} accepted the job request for ${jobName}.`,
       linkText: 'View Job',
       linkTo: activeNotificationRoutes.job(job.id),
       toastType: 'success',
@@ -667,8 +665,8 @@ function buildJobNotification(job, driverById) {
       isNew: false,
       IconName: 'MdDescription',
       iconColor: 'text-red-500 bg-red-50',
-      title: `${jobLabel} Rejected:`,
-      content: `Driver ${driverName} rejected the job request for "${school}".`,
+      title: `${jobName} Rejected:`,
+      content: `Driver ${driverName} rejected the job request for ${jobName}.`,
       linkText: 'View Job',
       linkTo: activeNotificationRoutes.job(job.id),
       toastType: 'error',
@@ -973,6 +971,7 @@ function buildJobEventNotification(row) {
   const isAssigned = eventType === 'job_driver_assigned' || eventType === 'job_pa_assigned'
   const isRemoved = eventType === 'job_driver_removed' || eventType === 'job_pa_removed'
   const isCompleted = eventType === 'job_completed'
+  const isSessionNotStarted = eventType === 'session_not_started'
   const isPa = eventType === 'job_pa_assigned' || eventType === 'job_pa_removed'
 
   return {
@@ -981,20 +980,34 @@ function buildJobEventNotification(row) {
     tab: NOTIFICATION_TABS.JOBS,
     createdAt: row.created_at,
     isNew: false,
-    IconName: isAssigned || isCompleted ? 'MdCheckCircle' : 'MdDescription',
-    iconColor: isAssigned || isCompleted ? 'text-green-500 bg-green-50' : 'text-orange-500 bg-orange-50',
+    IconName: isAssigned || isCompleted
+      ? 'MdCheckCircle'
+      : isSessionNotStarted
+        ? 'MdWarning'
+        : 'MdDescription',
+    iconColor: isAssigned || isCompleted
+      ? 'text-green-500 bg-green-50'
+      : isSessionNotStarted || isRemoved
+        ? 'text-orange-500 bg-orange-50'
+        : 'text-[#005580] bg-blue-50',
     title: row.title,
     content: row.body,
     linkText: 'View Job',
     linkTo: row.job_id ? activeNotificationRoutes.job(row.job_id) : null,
-    toastType: isAssigned ? 'success' : isRemoved ? 'warning' : 'info',
+    toastType: isAssigned
+      ? 'success'
+      : isRemoved || isSessionNotStarted
+        ? 'warning'
+        : 'info',
     toastTitle: isAssigned
       ? (isPa ? 'PA Assigned' : 'Driver Assigned')
       : isRemoved
         ? (isPa ? 'PA Removed' : 'Driver Removed')
         : isCompleted
           ? 'Job Completed'
-          : 'Job Update',
+          : isSessionNotStarted
+            ? 'Job not started'
+            : 'Job Update',
   }
 }
 

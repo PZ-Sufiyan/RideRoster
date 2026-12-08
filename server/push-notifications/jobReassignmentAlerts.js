@@ -9,6 +9,7 @@ export const REASSIGNMENT_REASON = {
   PRIVATE_VEHICLE_DOCUMENT: 'private_vehicle_document_expiry',
   PRIVATE_DRIVER_DOCUMENT: 'private_driver_document_expiry',
   DRIVER_ACCOUNT_DELETED: 'driver_account_deleted',
+  LEAVE_APPROVED: 'leave_approved',
 }
 
 function operatingTimezone() {
@@ -73,6 +74,9 @@ function buildHourlyReminderBody({ jobName, reason }) {
   const label = jobName || 'Job'
   if (reason === REASSIGNMENT_REASON.DRIVER_ACCOUNT_DELETED) {
     return `Driver deleted their account and was removed from ${label}. This job still requires reassignment.`
+  }
+  if (reason === REASSIGNMENT_REASON.LEAVE_APPROVED) {
+    return `Leave was approved and the driver was removed from ${label}. This job still requires reassignment.`
   }
   if (reason === REASSIGNMENT_REASON.COMPANY_VEHICLE_DOCUMENT
     || reason === REASSIGNMENT_REASON.PRIVATE_VEHICLE_DOCUMENT) {

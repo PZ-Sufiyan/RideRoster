@@ -14,16 +14,17 @@ export const PORTAL_JOB_EVENT = {
   PA_ASSIGNED: 'job_pa_assigned',
   PA_REMOVED: 'job_pa_removed',
   JOB_COMPLETED: 'job_completed',
+  SESSION_NOT_STARTED: 'session_not_started',
 }
 
 function formatDriverName(driver) {
   return [driver?.first_name, driver?.last_name].filter(Boolean).join(' ').trim() || 'Driver'
 }
 
-function formatJobLabel(job) {
-  if (job?.internal_job_id) return String(job.internal_job_id)
-  if (job?.job_name) return String(job.job_name)
-  return job?.id ? `Job ${String(job.id).slice(0, 8)}` : 'a job'
+/** Visible notification label: job_name only. */
+function formatJobName(job) {
+  const name = String(job?.job_name || '').trim()
+  return name || 'a job'
 }
 
 async function getActor() {
@@ -120,8 +121,7 @@ export async function notifyPortalCompanyDriverAssigned({ job, driverId, driver 
 
     const { actorName } = await getActor()
     const driverName = formatDriverName(driverRow)
-    const jobLabel = formatJobLabel(job)
-    const school = job.client_school_name?.trim() || ''
+    const jobName = formatJobName(job)
 
     return insertPortalEvent({
       companyId: job.company_id,
@@ -129,17 +129,12 @@ export async function notifyPortalCompanyDriverAssigned({ job, driverId, driver 
       driverId: driverRow.id,
       eventType: PORTAL_JOB_EVENT.DRIVER_ASSIGNED,
       title: 'Driver Assigned:',
-      body: school
-        ? `${actorName} assigned ${driverName} to ${jobLabel} (${school}).`
-        : `${actorName} assigned ${driverName} to ${jobLabel}.`,
+      body: `${actorName} assigned ${driverName} to ${jobName}.`,
       payload: {
         event: PORTAL_JOB_EVENT.DRIVER_ASSIGNED,
         actor_name: actorName,
         driver_name: driverName,
-        job_name: job.job_name || null,
-        job_label: jobLabel,
-        client_school_name: school || null,
-        internal_job_id: job.internal_job_id ?? null,
+        job_name: jobName,
       },
     })
   } catch (err) {
@@ -164,18 +159,13 @@ export async function notifyManualDriverJobRemoval({
 
     const { actorName } = await getActor()
     const driverName = formatDriverName(driverRow)
-    const jobLabel = formatJobLabel(job)
-    const jobName = job.job_name?.trim() || jobLabel
-    const school = job.client_school_name?.trim() || ''
+    const jobName = formatJobName(job)
     const payload = {
       event: PORTAL_JOB_EVENT.DRIVER_REMOVED,
       actor_name: actorName,
       driver_name: driverName,
       job_id: job.id,
-      job_name: job.job_name || null,
-      job_label: jobLabel,
-      client_school_name: school || null,
-      internal_job_id: job.internal_job_id ?? null,
+      job_name: jobName,
     }
 
     if (job.company_id) {
@@ -185,23 +175,17 @@ export async function notifyManualDriverJobRemoval({
         driverId: driverRow.id,
         eventType: PORTAL_JOB_EVENT.DRIVER_REMOVED,
         title: 'Driver Removed:',
-        body: school
-          ? `${actorName} removed ${driverName} from ${jobLabel} (${school}).`
-          : `${actorName} removed ${driverName} from ${jobLabel}.`,
+        body: `${actorName} removed ${driverName} from ${jobName}.`,
         payload,
       })
     }
-
-    const driverBody = school
-      ? `You have been removed from ${jobName} at ${school}.`
-      : `You have been removed from ${jobName}.`
 
     await createUserNotification({
       userId: driverRow.id,
       companyId: job.company_id ?? null,
       notificationType: NOTIFICATION_TYPE_JOB_REMOVED,
       title: 'Removed from Job',
-      body: driverBody,
+      body: `You have been removed from ${jobName}.`,
       referenceId: job.id,
       sendPush: true,
       payload,
@@ -226,8 +210,7 @@ export async function notifyPortalPaAssigned({ job, paId, pa = null }) {
 
     const { actorName } = await getActor()
     const paName = formatPaName(paRow)
-    const jobLabel = formatJobLabel(job)
-    const school = job.client_school_name?.trim() || ''
+    const jobName = formatJobName(job)
 
     return insertPortalEvent({
       companyId: job.company_id,
@@ -235,17 +218,12 @@ export async function notifyPortalPaAssigned({ job, paId, pa = null }) {
       paId: paRow.id,
       eventType: PORTAL_JOB_EVENT.PA_ASSIGNED,
       title: 'PA Assigned:',
-      body: school
-        ? `${actorName} assigned ${paName} to ${jobLabel} (${school}).`
-        : `${actorName} assigned ${paName} to ${jobLabel}.`,
+      body: `${actorName} assigned ${paName} to ${jobName}.`,
       payload: {
         event: PORTAL_JOB_EVENT.PA_ASSIGNED,
         actor_name: actorName,
         pa_name: paName,
-        job_name: job.job_name || null,
-        job_label: jobLabel,
-        client_school_name: school || null,
-        internal_job_id: job.internal_job_id ?? null,
+        job_name: jobName,
       },
     })
   } catch (err) {
@@ -270,18 +248,13 @@ export async function notifyManualPaJobRemoval({
 
     const { actorName } = await getActor()
     const paName = formatPaName(paRow)
-    const jobLabel = formatJobLabel(job)
-    const jobName = job.job_name?.trim() || jobLabel
-    const school = job.client_school_name?.trim() || ''
+    const jobName = formatJobName(job)
     const payload = {
       event: PORTAL_JOB_EVENT.PA_REMOVED,
       actor_name: actorName,
       pa_name: paName,
       job_id: job.id,
-      job_name: job.job_name || null,
-      job_label: jobLabel,
-      client_school_name: school || null,
-      internal_job_id: job.internal_job_id ?? null,
+      job_name: jobName,
     }
 
     if (job.company_id) {
@@ -291,23 +264,17 @@ export async function notifyManualPaJobRemoval({
         paId: paRow.id,
         eventType: PORTAL_JOB_EVENT.PA_REMOVED,
         title: 'PA Removed:',
-        body: school
-          ? `${actorName} removed ${paName} from ${jobLabel} (${school}).`
-          : `${actorName} removed ${paName} from ${jobLabel}.`,
+        body: `${actorName} removed ${paName} from ${jobName}.`,
         payload,
       })
     }
-
-    const paBody = school
-      ? `You have been removed from ${jobName} at ${school}.`
-      : `You have been removed from ${jobName}.`
 
     await createUserNotification({
       userId: paRow.id,
       companyId: job.company_id ?? null,
       notificationType: NOTIFICATION_TYPE_JOB_REMOVED,
       title: 'Removed from Job',
-      body: paBody,
+      body: `You have been removed from ${jobName}.`,
       referenceId: job.id,
       sendPush: true,
       payload,
@@ -336,17 +303,12 @@ export async function notifyJobCompletedDriverReleased({
     if (!driverRow?.id) return null
 
     const driverName = formatDriverName(driverRow)
-    const jobLabel = formatJobLabel(job)
-    const jobName = job.job_name?.trim() || jobLabel
-    const school = job.client_school_name?.trim() || ''
+    const jobName = formatJobName(job)
     const payload = {
       event: PORTAL_JOB_EVENT.JOB_COMPLETED,
       driver_name: driverName,
       job_id: job.id,
-      job_name: job.job_name || null,
-      job_label: jobLabel,
-      client_school_name: school || null,
-      internal_job_id: job.internal_job_id ?? null,
+      job_name: jobName,
     }
 
     if (job.company_id) {
@@ -357,9 +319,7 @@ export async function notifyJobCompletedDriverReleased({
           driverId: driverRow.id,
           eventType: PORTAL_JOB_EVENT.JOB_COMPLETED,
           title: 'Job Completed:',
-          body: school
-            ? `${jobLabel} at ${school} is completed. ${driverName} is now available for other jobs.`
-            : `${jobLabel} is completed. ${driverName} is now available for other jobs.`,
+          body: `${jobName} is completed. ${driverName} is now available for other jobs.`,
           payload,
         })
       } catch (portalErr) {
@@ -367,17 +327,13 @@ export async function notifyJobCompletedDriverReleased({
       }
     }
 
-    const driverBody = school
-      ? `${jobName} at ${school} is completed. You are now available for other jobs.`
-      : `${jobName} is completed. You are now available for other jobs.`
-
     try {
       await createUserNotification({
         userId: driverRow.id,
         companyId: job.company_id ?? null,
         notificationType: NOTIFICATION_TYPE_JOB_COMPLETED,
         title: 'Job Completed',
-        body: driverBody,
+        body: `${jobName} is completed. You are now available for other jobs.`,
         referenceId: job.id,
         sendPush: true,
         payload,
@@ -409,17 +365,12 @@ export async function notifyJobCompletedPaReleased({
     if (!paRow?.id) return null
 
     const paName = formatPaName(paRow)
-    const jobLabel = formatJobLabel(job)
-    const jobName = job.job_name?.trim() || jobLabel
-    const school = job.client_school_name?.trim() || ''
+    const jobName = formatJobName(job)
     const payload = {
       event: PORTAL_JOB_EVENT.JOB_COMPLETED,
       pa_name: paName,
       job_id: job.id,
-      job_name: job.job_name || null,
-      job_label: jobLabel,
-      client_school_name: school || null,
-      internal_job_id: job.internal_job_id ?? null,
+      job_name: jobName,
     }
 
     if (job.company_id) {
@@ -430,9 +381,7 @@ export async function notifyJobCompletedPaReleased({
           paId: paRow.id,
           eventType: PORTAL_JOB_EVENT.JOB_COMPLETED,
           title: 'Job Completed:',
-          body: school
-            ? `${jobLabel} at ${school} is completed. ${paName} is now available for other jobs.`
-            : `${jobLabel} is completed. ${paName} is now available for other jobs.`,
+          body: `${jobName} is completed. ${paName} is now available for other jobs.`,
           payload,
         })
       } catch (portalErr) {
@@ -440,17 +389,13 @@ export async function notifyJobCompletedPaReleased({
       }
     }
 
-    const paBody = school
-      ? `${jobName} at ${school} is completed. You are now available for other jobs.`
-      : `${jobName} is completed. You are now available for other jobs.`
-
     try {
       await createUserNotification({
         userId: paRow.id,
         companyId: job.company_id ?? null,
         notificationType: NOTIFICATION_TYPE_JOB_COMPLETED,
         title: 'Job Completed',
-        body: paBody,
+        body: `${jobName} is completed. You are now available for other jobs.`,
         referenceId: job.id,
         sendPush: true,
         payload,

@@ -2,11 +2,21 @@
 class SessionSchedule {
   SessionSchedule._();
 
-  static const int startToleranceMinutes = 30;
-  static const int eveningExtraHourMinutes = 60;
+  /// Driver may start up to this many minutes before scheduled start.
+  static const int startBeforeMinutes = 30;
+
+  /// Driver must start by this many minutes after scheduled start.
+  /// Past this → session may be auto-skipped (server + app backstop).
+  static const int startAfterMinutes = 5;
+
+  /// Morning incomplete grace after morning_end (started but not finished).
+  static const int morningEndGraceMinutes = 10;
+
+  /// Extra minutes added to morning route duration for evening incomplete.
+  static const int eveningExtraMinutes = 30;
 
   static const String skippedNote =
-      'Auto-skipped: morning session not started within allowed window.';
+      'Auto-skipped: session not started within allowed window.';
   static const String morningIncompleteNote =
       'Auto-marked incomplete: morning session not completed within allowed window.';
   static const String eveningIncompleteNote =
@@ -30,8 +40,8 @@ class SessionSchedule {
 
     final current = now ?? DateTime.now();
     final nowMinutes = current.hour * 60 + current.minute;
-    final earliest = startMinutes - startToleranceMinutes;
-    final latest = startMinutes + startToleranceMinutes;
+    final earliest = startMinutes - startBeforeMinutes;
+    final latest = startMinutes + startAfterMinutes;
 
     if (nowMinutes < earliest) {
       return 'You can start the $routeLabel route from '
@@ -47,7 +57,7 @@ class SessionSchedule {
     return null;
   }
 
-  /// Human-readable allowed start window, e.g. "7:00 AM – 8:00 AM".
+  /// Human-readable allowed start window, e.g. "7:00 AM – 7:35 AM".
   static String? startWindowLabel({
     required String direction,
     required String? morningStartTime,
@@ -59,16 +69,32 @@ class SessionSchedule {
     final startMinutes = parseTimeToMinutes(startRaw);
     if (startMinutes == null) return null;
 
-    final earliest = startMinutes - startToleranceMinutes;
-    final latest = startMinutes + startToleranceMinutes;
+    final earliest = startMinutes - startBeforeMinutes;
+    final latest = startMinutes + startAfterMinutes;
     return '${formatMinutes(earliest)} – ${formatMinutes(latest)}';
   }
 
-  /// Morning sessions auto-skip / auto-incomplete at morning_end + 30 minutes.
+  /// True when scheduled start + [startAfterMinutes] has passed.
+  static bool isPastStartSkipDeadline({
+    required String direction,
+    required String? morningStartTime,
+    required String? eveningStartTime,
+    required DateTime now,
+  }) {
+    final startRaw = direction == 'outbound'
+        ? morningStartTime
+        : eveningStartTime;
+    final startMinutes = parseTimeToMinutes(startRaw);
+    if (startMinutes == null) return false;
+    final nowMinutes = now.hour * 60 + now.minute;
+    return nowMinutes > startMinutes + startAfterMinutes;
+  }
+
+  /// Morning sessions auto-incomplete at morning_end + grace.
   static int? morningDeadlineMinutes(String? morningEndTime) {
     final end = parseTimeToMinutes(morningEndTime);
     if (end == null) return null;
-    return end + startToleranceMinutes;
+    return end + morningEndGraceMinutes;
   }
 
   static bool isPastMorningDeadline(String? morningEndTime, DateTime now) {
@@ -78,7 +104,7 @@ class SessionSchedule {
     return nowMinutes > deadline;
   }
 
-  /// Evening must finish within (morning_end - morning_start) + 1 hour.
+  /// Evening must finish within (morning_end - morning_start) + extra minutes.
   static int? eveningMaxDurationMinutes({
     required String? morningStartTime,
     required String? morningEndTime,
@@ -90,7 +116,7 @@ class SessionSchedule {
     final morningDuration = end - start;
     if (morningDuration <= 0) return null;
 
-    return morningDuration + eveningExtraHourMinutes;
+    return morningDuration + eveningExtraMinutes;
   }
 
   static bool isPastEveningCompletionDeadline({
@@ -134,6 +160,15 @@ class SessionSchedule {
   static bool morningWasStarted(String? status) {
     final value = (status ?? '').trim().toLowerCase();
     return value == 'active' || value == 'completed' || value == 'incomplete';
+  }
+
+  /// True when a session counts as started for skip/incomplete decisions.
+  static bool sessionWasStarted({
+    required String? status,
+    DateTime? startedAt,
+  }) {
+    if (startedAt != null) return true;
+    return morningWasStarted(status);
   }
 
   static int? parseTimeToMinutes(String? rawTime) {

@@ -232,18 +232,13 @@ export async function sendJobAssignmentPush({ job, tokens, supabaseAdmin }) {
   }
 
   const payLabel = formatPay(job.driver_pay)
-  const jobName = job.job_name || 'New job'
-  const school = job.client_school_name || ''
+  const jobName = String(job.job_name || '').trim() || 'New job'
   const title = isAccepted ? 'Job Assigned' : 'New Job Assignment'
   let body
   if (isAccepted) {
-    body = school
-      ? `You have been assigned to ${jobName} at ${school}.`
-      : `You have been assigned to ${jobName}.`
+    body = `You have been assigned to ${jobName}.`
   } else {
-    body = school
-      ? `New job request for ${jobName} at ${school}. Review it.`
-      : `New job request for ${jobName}. Review it.`
+    body = `New job request for ${jobName}. Review it.`
     if (payLabel && payLabel !== '—') body = `${body} ${payLabel}/week.`
   }
 
@@ -255,8 +250,7 @@ export async function sendJobAssignmentPush({ job, tokens, supabaseAdmin }) {
       type: 'job_assignment',
       assignment_mode: isAccepted ? 'direct' : 'request',
       job_id: String(job.id),
-      job_name: String(job.job_name ?? ''),
-      client_school_name: String(job.client_school_name ?? ''),
+      job_name: jobName,
       ...(isAccepted ? {} : { driver_pay: String(job.driver_pay ?? '') }),
     },
     driverId: job.assigned_driver_id,
@@ -272,8 +266,9 @@ export async function sendJobReminderPush({
   supabase,
 }) {
   const timeLabel = formatTimeLabel(startTime)
+  const jobName = String(job.job_name || '').trim() || 'a job'
   const title = 'Job Starting Soon'
-  const body = `${runLabel(direction)} for ${job.job_name} starts at ${timeLabel} (30 min reminder).`
+  const body = `${runLabel(direction)} for ${jobName} starts at ${timeLabel} (30 min reminder).`
 
   return sendToTokens({
     tokens,
@@ -298,8 +293,9 @@ export async function sendJobStartPush({
   supabase,
 }) {
   const timeLabel = formatTimeLabel(startTime)
+  const jobName = String(job.job_name || '').trim() || 'a job'
   const title = 'Job Starting Now'
-  const body = `${runLabel(direction)} for ${job.job_name} at ${job.client_school_name} starts now (${timeLabel}).`
+  const body = `${runLabel(direction)} for ${jobName} starts now (${timeLabel}).`
 
   return sendToTokens({
     tokens,

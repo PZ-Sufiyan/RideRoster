@@ -11,6 +11,7 @@ import { startPaDocumentExpirySuspendScheduler } from './paDocumentExpirySuspend
 import { startJobReassignmentReminderScheduler } from './jobReassignmentReminderScheduler.js'
 import { startJobCompletionReleaseScheduler } from './jobCompletionReleaseScheduler.js'
 import { startJobScheduler } from './jobScheduler.js'
+import { startSessionDeadlineScheduler } from './sessionDeadlineScheduler.js'
 import {
   createSupabaseAdminClient,
   createSupabaseAuthClient,
@@ -269,6 +270,7 @@ app.listen(port, '0.0.0.0', () => {
   console.log(`Push notification server listening on 0.0.0.0:${port}`)
   const supabaseAdmin = createSupabaseAdminClient()
   startJobScheduler(supabaseAdmin)
+  startSessionDeadlineScheduler(supabaseAdmin)
   startDocumentExpiryScheduler(supabaseAdmin)
   startVehicleDocumentExpiryOffRoadScheduler(supabaseAdmin)
   startPrivateVehicleDocumentExpiryScheduler(supabaseAdmin)

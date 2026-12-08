@@ -203,11 +203,8 @@ export async function notifyPaJobAssignment(job) {
   if (!paId) return null
 
   const jobName = job.job_name?.trim() || 'New job'
-  const school = job.client_school_name?.trim() || ''
   const title = 'You are Assigned to New Job'
-  const body = school
-    ? `You have been assigned to ${jobName} at ${school}.`
-    : `You have been assigned to ${jobName}.`
+  const body = `You have been assigned to ${jobName}.`
 
   return createUserNotification({
     userId: paId,
@@ -219,8 +216,6 @@ export async function notifyPaJobAssignment(job) {
     payload: {
       job_id: job.id,
       job_name: jobName,
-      client_school_name: school || null,
-      internal_job_id: job.internal_job_id ?? null,
     },
   })
 }
@@ -241,7 +236,6 @@ export async function notifyDriverJobAssignment(job, approvalStatus = null) {
     .toLowerCase()
   const isDirect = status === 'accepted'
   const jobName = job.job_name?.trim() || 'New job'
-  const school = job.client_school_name?.trim() || ''
   const payNum = job.driver_pay == null || job.driver_pay === '' ? null : Number(job.driver_pay)
   const payLabel = Number.isFinite(payNum) ? `£${payNum.toFixed(2)}/week` : null
 
@@ -249,13 +243,9 @@ export async function notifyDriverJobAssignment(job, approvalStatus = null) {
   let body
   if (isDirect) {
     // Company drivers: no pay in notification copy
-    body = school
-      ? `You have been assigned to ${jobName} at ${school}.`
-      : `You have been assigned to ${jobName}.`
+    body = `You have been assigned to ${jobName}.`
   } else {
-    body = school
-      ? `New job request for ${jobName} at ${school}. Review it.`
-      : `New job request for ${jobName}. Review it.`
+    body = `New job request for ${jobName}. Review it.`
     if (payLabel) body = `${body} ${payLabel}.`
   }
 
@@ -270,8 +260,6 @@ export async function notifyDriverJobAssignment(job, approvalStatus = null) {
     payload: {
       job_id: job.id,
       job_name: jobName,
-      client_school_name: school || null,
-      internal_job_id: job.internal_job_id ?? null,
       assignment_mode: isDirect ? 'direct' : 'request',
       driver_approval_status: status || null,
       ...(isDirect ? {} : { driver_pay: job.driver_pay ?? null }),

@@ -2,12 +2,14 @@ import 'session_schedule.dart';
 
 /// Validates whether a driver is within the allowed route start window.
 ///
-/// Morning (outbound): ±30 minutes around [morningStartTime].
-/// Evening (inbound): ±30 minutes around [eveningStartTime].
+/// Morning (outbound) and evening (inbound):
+/// - up to [SessionSchedule.startBeforeMinutes] before scheduled start
+/// - up to [SessionSchedule.startAfterMinutes] after scheduled start
 class JobStartWindow {
   JobStartWindow._();
 
-  static const int toleranceMinutes = SessionSchedule.startToleranceMinutes;
+  static const int beforeMinutes = SessionSchedule.startBeforeMinutes;
+  static const int afterMinutes = SessionSchedule.startAfterMinutes;
 
   static String? validate({
     required String direction,

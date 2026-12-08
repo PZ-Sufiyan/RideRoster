@@ -38,10 +38,10 @@ function formatPaName(pa) {
   return [pa?.first_name, pa?.surname].filter(Boolean).join(' ').trim() || 'Passenger Assistant'
 }
 
-function formatJobLabel(job) {
-  if (job?.internal_job_id) return String(job.internal_job_id)
-  if (job?.job_name) return String(job.job_name)
-  return job?.id ? `Job ${String(job.id).slice(0, 8)}` : 'a job'
+/** Visible notification label: job_name only. */
+function formatJobName(job) {
+  const name = String(job?.job_name || '').trim()
+  return name || 'a job'
 }
 
 function normalizePaStatus(status) {
@@ -363,11 +363,8 @@ async function processPaSafeguardingExpiry({
       }
 
       for (const job of removedJobs) {
-        const jobName = job.job_name?.trim() || formatJobLabel(job)
-        const school = job.client_school_name?.trim() || ''
-        const paJobBody = school
-          ? `You have been removed from ${jobName} at ${school} because your ${SAFEGUARDING_LABEL} expired.`
-          : `You have been removed from ${jobName} because your ${SAFEGUARDING_LABEL} expired.`
+        const jobName = formatJobName(job)
+        const paJobBody = `You have been removed from ${jobName} because your ${SAFEGUARDING_LABEL} expired.`
         const adminJobBody = `${paName} was removed from "${jobName}" because their ${SAFEGUARDING_LABEL} expired.`
 
         await notifyPaInAppAndPush(supabase, {
@@ -381,9 +378,7 @@ async function processPaSafeguardingExpiry({
             ...payloadBase,
             event: 'pa_removed_from_job',
             job_id: job.id,
-            job_name: job.job_name || null,
-            client_school_name: school || null,
-            internal_job_id: job.internal_job_id ?? null,
+            job_name: jobName,
             full_message: paJobBody,
           },
         })
@@ -400,9 +395,7 @@ async function processPaSafeguardingExpiry({
               ...payloadBase,
               event: 'pa_removed_from_job',
               job_id: job.id,
-              job_name: job.job_name || null,
-              client_school_name: school || null,
-              internal_job_id: job.internal_job_id ?? null,
+              job_name: jobName,
             },
             notifyPortalUsersPush,
           })
