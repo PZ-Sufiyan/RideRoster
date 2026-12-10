@@ -2,7 +2,7 @@ import { getCountries } from 'libphonenumber-js'
 import { isPossiblePhoneNumber, parsePhoneNumber } from 'react-phone-number-input'
 
 export const PERSON_NAME_MAX = 25
-export const COMPANY_NAME_MAX = 30
+export const COMPANY_NAME_MAX = 50
 export const ADDRESS_MAX = 50
 export const IDENTIFIER_MIN = 4
 export const IDENTIFIER_MAX = 20
