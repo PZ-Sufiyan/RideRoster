@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { MdCheck } from 'react-icons/md';
 import { ToastStack } from '../../../../utils/Toast';
 import { EditJobProvider, useEditJob } from '../../../../context/editJobContext';
+import { JobsNavProvider } from '../../../../context/jobsNavContext';
 import Step1EditJob from '../../components/step1_edit_job';
 import Step2EditJob from '../../components/step2_edit_job';
 import Step3EditJob from '../../components/step3_edit_job';
@@ -46,10 +47,11 @@ const StepIndicator = ({ currentStep }) => (
 
 // ── Inner component (needs context) ──────────────────────────────────────────
 
-function EditJobInner() {
+function EditJobInner({ basePath }) {
     const [searchParams] = useSearchParams();
     const [toasts, setToasts] = useState([]);
     const { loading, error } = useEditJob();
+    const jobsBase = `${basePath}/jobs`;
 
     const currentStep = Math.min(3, Math.max(1, Number(searchParams.get('step')) || 1));
 
@@ -92,7 +94,7 @@ function EditJobInner() {
         return (
             <div className="max-w-[1280px] mx-auto pb-20 space-y-4">
                 <p className="text-[14px] text-red-600">{error}</p>
-                <a href="/portal/jobs" className="text-[14px] font-bold text-[#004D6D] hover:underline">
+                <a href={jobsBase} className="text-[14px] font-bold text-[#004D6D] hover:underline">
                     Back to jobs
                 </a>
             </div>
@@ -115,10 +117,22 @@ function EditJobInner() {
 
 // ── Page export ───────────────────────────────────────────────────────────────
 
-const EditJob = () => (
-    <EditJobProvider>
-        <EditJobInner />
-    </EditJobProvider>
-);
+const EditJob = ({ basePath = '/portal', canEditJobs = true }) => {
+    if (!canEditJobs) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to edit jobs.
+            </div>
+        );
+    }
+
+    return (
+        <EditJobProvider>
+            <JobsNavProvider basePath={basePath}>
+                <EditJobInner basePath={basePath} />
+            </JobsNavProvider>
+        </EditJobProvider>
+    );
+};
 
 export default EditJob;

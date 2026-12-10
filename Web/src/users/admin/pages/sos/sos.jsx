@@ -63,7 +63,10 @@ const createSosIcon = ({ color = '#ef4444', selected = false } = {}) => {
     })
 }
 
-const Admin_SOSPage = () => {
+const SOSPage = ({
+    basePath = '/portal',
+    canViewSos = true,
+} = {}) => {
     const navigate = useNavigate()
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
@@ -141,6 +144,14 @@ const Admin_SOSPage = () => {
 
     const activeCount = activeSosAlerts.length
     const shimmerRows = Array.from({ length: 3 })
+
+    if (!canViewSos) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to view SOS alerts.
+            </div>
+        )
+    }
 
     return (
         <div className="flex flex-col h-[calc(100vh-140px)]">
@@ -245,7 +256,7 @@ const Admin_SOSPage = () => {
                                             onClick={(e) => {
                                                 e.stopPropagation()
                                                 navigate(
-                                                    `/portal/sos/${alert.id}?radius=${encodeURIComponent(
+                                                    `${basePath}/sos/${alert.id}?radius=${encodeURIComponent(
                                                         radiusKm.toFixed(1)
                                                     )}`
                                                 )
@@ -380,4 +391,4 @@ const Admin_SOSPage = () => {
     )
 }
 
-export default Admin_SOSPage
+export default SOSPage

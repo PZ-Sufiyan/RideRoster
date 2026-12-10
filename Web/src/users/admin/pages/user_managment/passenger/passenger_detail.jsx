@@ -527,7 +527,7 @@ const ExceptionManager = ({ passengerId, jobId, weeklySchedule, locations }) => 
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
-const PassengerDetail = () => {
+const PassengerDetail = ({ basePath = '/portal', canViewUsers = true }) => {
     const navigate = useNavigate();
     const { id } = useParams();
 
@@ -536,6 +536,7 @@ const PassengerDetail = () => {
     const [error, setError] = useState('');
 
     useEffect(() => {
+        if (!canViewUsers) return;
         let cancelled = false;
         (async () => {
             if (!id) { setLoading(false); setBundle(null); return; }
@@ -551,7 +552,7 @@ const PassengerDetail = () => {
             }
         })();
         return () => { cancelled = true; };
-    }, [id]);
+    }, [canViewUsers, id]);
 
     const p = bundle?.passenger;
     const job = bundle?.job;
@@ -584,6 +585,14 @@ const PassengerDetail = () => {
     // Weekly schedule from passenger record
     const weeklySchedule = p?.weekly_schedule || {};
     const activeDays = WEEKDAYS.filter((d) => Boolean(weeklySchedule[d.key]));
+
+    if (!canViewUsers) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to view users.
+            </div>
+        );
+    }
 
     if (loading) {
         return (
@@ -664,7 +673,7 @@ const PassengerDetail = () => {
                     </button>
                     <button
                         type="button"
-                        onClick={() => navigate(`/portal/users/passengers/${id}/edit`)}
+                        onClick={() => navigate(`${basePath}/users/passengers/${id}/edit`)}
                         className="flex items-center gap-2 px-4 py-2 bg-[#004D6D] text-white rounded-lg text-[13px] font-semibold hover:bg-[#003c55] transition-all shadow-sm"
                     >
                         <MdEdit size={15} />

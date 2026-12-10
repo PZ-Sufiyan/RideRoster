@@ -182,9 +182,15 @@ const SessionCard = ({ session, direction, jobHasDirection, sessionPassengers, p
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
-const JobDetail = () => {
+const JobDetail = ({
+    basePath = '/portal',
+    canViewJobs = true,
+    canEditJobs = true,
+    canCancelJobs = true,
+}) => {
     const navigate = useNavigate();
     const { id } = useParams();
+    const jobsBase = `${basePath}/jobs`;
 
     const [showCancelModal, setShowCancelModal] = useState(false);
     const [cancelReason, setCancelReason] = useState('');
@@ -268,7 +274,7 @@ const JobDetail = () => {
     const hasActive = sessions.morning?.status === 'active' || sessions.evening?.status === 'active';
 
     const confirmCancel = async () => {
-        if (!job || !id) return;
+        if (!canCancelJobs || !job || !id) return;
         setCancelling(true);
         try {
             const { data: { session } } = await supabase.auth.getSession();
@@ -276,13 +282,21 @@ const JobDetail = () => {
             const admin = await getCompanyAdminById(uid);
             await cancelJobById(id, admin?.company_id);
             setShowCancelModal(false);
-            navigate('/portal/jobs');
+            navigate(jobsBase);
         } catch (e) {
             setError(e?.message || 'Could not cancel job.');
         } finally {
             setCancelling(false);
         }
     };
+
+    if (!canViewJobs) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to view jobs.
+            </div>
+        );
+    }
 
     if (loading) {
         return (
@@ -307,7 +321,7 @@ const JobDetail = () => {
         return (
             <div className="space-y-4">
                 <p className="text-[14px] text-red-600 font-medium">{error}</p>
-                <button type="button" onClick={() => navigate('/portal/jobs')} className="text-[14px] font-bold text-[#004D6D]">Back to jobs</button>
+                <button type="button" onClick={() => navigate(jobsBase)} className="text-[14px] font-bold text-[#004D6D]">Back to jobs</button>
             </div>
         );
     }
@@ -336,14 +350,18 @@ const JobDetail = () => {
                     )}
                 </div>
                 <div className="flex items-center gap-3">
-                    <button type="button" onClick={() => setShowCancelModal(true)} disabled={!job || job.status === 'cancelled'}
-                        className="flex items-center gap-2 px-4 py-2 border border-red-200 text-red-500 rounded-lg bg-white hover:bg-red-50 text-[13px] font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-                        <MdBlock size={18} />Cancel Job
-                    </button>
-                    <button type="button" onClick={() => navigate(`/portal/jobs/${id}/edit`)}
-                        className="flex items-center gap-2 px-4 py-2 border border-gray-200 text-gray-700 rounded-lg bg-white hover:bg-gray-50 text-[13px] font-bold transition-all">
-                        <MdEdit size={18} />Edit Job
-                    </button>
+                    {canCancelJobs ? (
+                        <button type="button" onClick={() => setShowCancelModal(true)} disabled={!job || job.status === 'cancelled'}
+                            className="flex items-center gap-2 px-4 py-2 border border-red-200 text-red-500 rounded-lg bg-white hover:bg-red-50 text-[13px] font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+                            <MdBlock size={18} />Cancel Job
+                        </button>
+                    ) : null}
+                    {canEditJobs ? (
+                        <button type="button" onClick={() => navigate(`${jobsBase}/${id}/edit`)}
+                            className="flex items-center gap-2 px-4 py-2 border border-gray-200 text-gray-700 rounded-lg bg-white hover:bg-gray-50 text-[13px] font-bold transition-all">
+                            <MdEdit size={18} />Edit Job
+                        </button>
+                    ) : null}
                 </div>
             </div>
 
@@ -373,7 +391,7 @@ const JobDetail = () => {
                         </div>
                         <button
                             type="button"
-                            onClick={() => navigate(`/portal/jobs/${id}/counter-offer`)}
+                            onClick={() => navigate(`${jobsBase}/${id}/counter-offer`)}
                             className="shrink-0 flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-[13px] font-bold transition-all shadow-sm"
                         >
                             Review Offer →
@@ -505,7 +523,7 @@ const JobDetail = () => {
                         ) : (
                             <div className="space-y-2">
                                 {passengers.map((p) => (
-                                    <div key={p.id} onClick={() => navigate(`/portal/users/passengers/${p.id}`)}
+                                    <div key={p.id} onClick={() => navigate(`${basePath}/users/passengers/${p.id}`)}
                                         className="flex items-start gap-3 p-3 rounded-xl border border-gray-100 hover:bg-gray-50/50 transition-colors cursor-pointer">
                                         <img src={`https://i.pravatar.cc/150?u=${p.id}`} alt={passengerDisplayName(p)} className="w-9 h-9 rounded-full object-cover border border-gray-100 shrink-0" />
                                         <div className="flex-1 min-w-0">

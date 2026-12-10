@@ -7,8 +7,6 @@ import {
     MdMoreVert,
     MdChevronLeft,
     MdChevronRight,
-    MdCheckBoxOutlineBlank,
-    MdCheckBox,
     MdKeyboardArrowDown,
     MdFilterList,
 } from 'react-icons/md';
@@ -54,17 +52,14 @@ const SubAdminList = () => {
     const { subAdmins, loading: isLoading, error: loadError, setSubAdmins } = useSubAdminsList();
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('Status: All');
-    const [selectedRows, setSelectedRows] = useState([]);
     const [openMenu, setOpenMenu] = useState(null);
     const [isStatusOpen, setIsStatusOpen] = useState(false);
-    const [isBulkOpen, setIsBulkOpen] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const [statusUpdateError, setStatusUpdateError] = useState('');
     const [isSavingStatus, setIsSavingStatus] = useState(false);
 
     const menuRef = useRef(null);
     const statusRef = useRef(null);
-    const bulkRef = useRef(null);
 
     const statuses = ['Status: All', 'Active', 'Suspended'];
 
@@ -76,7 +71,6 @@ const SubAdminList = () => {
             }
             setOpenMenu(null);
             if (statusRef.current && !statusRef.current.contains(e.target)) setIsStatusOpen(false);
-            if (bulkRef.current && !bulkRef.current.contains(e.target)) setIsBulkOpen(false);
         };
         document.addEventListener('mousedown', handler);
         return () => document.removeEventListener('mousedown', handler);
@@ -141,62 +135,14 @@ const SubAdminList = () => {
         }
     };
 
-    const handleBulkAction = async (action) => {
-        const nextDb = actionToSubAdminDbStatus(action);
-        if (!nextDb || selectedRows.length === 0) {
-            setIsBulkOpen(false);
-            return;
-        }
-        setStatusUpdateError('');
-        setIsSavingStatus(true);
-        try {
-            const results = await Promise.all(
-                selectedRows.map((rowId) => updateSubAdmin(rowId, { status: nextDb }))
-            );
-            setSubAdmins((prev) =>
-                prev.map((sa) => {
-                    if (!selectedRows.includes(sa.id)) return sa;
-                    const updated = results.find((r) => r.id === sa.id);
-                    return updated
-                        ? {
-                            ...sa,
-                            statusDb: normalizeSubAdminStatus(updated.status),
-                            updatedAt: updated.updated_at,
-                        }
-                        : { ...sa, statusDb: normalizeSubAdminStatus(nextDb) };
-                })
-            );
-            setSelectedRows([]);
-            setIsBulkOpen(false);
-        } catch (err) {
-            console.error('Failed bulk sub-admin status update:', err);
-            setStatusUpdateError(err?.message || 'Failed to update status.');
-        } finally {
-            setIsSavingStatus(false);
-        }
-    };
-
     const menuSa = openMenu ? subAdmins.find((sa) => sa.id === openMenu.subAdminId) : null;
     const subAdminMenuActions = menuSa ? getSubAdminRowActions(subAdminStatusLabel(menuSa.statusDb)) : [];
 
-    const toggleRow = (id) => setSelectedRows((prev) =>
-        prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id]
-    );
-    const toggleAll = () => {
-        const pageIds = paginated.map((sa) => sa.id);
-        const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedRows.includes(id));
-        setSelectedRows((prev) =>
-            allSelected ? prev.filter((id) => !pageIds.includes(id)) : [...new Set([...prev, ...pageIds])]
-        );
-    };
-    const allPageSelected = paginated.length > 0 && paginated.every((sa) => selectedRows.includes(sa.id));
     const shimmerRows = Array.from({ length: 6 });
 
     const handlePage = (page) => {
         if (page >= 1 && page <= totalPages) {
             setCurrentPage(page);
-            setSelectedRows([]);
-            setIsBulkOpen(false);
         }
     };
 
@@ -287,42 +233,6 @@ const SubAdminList = () => {
                             )}
                         </div>
                     </div>
-
-                    {/* Bulk Actions & Menu */}
-                    <div className="flex items-center gap-2">
-                        <div className="relative" ref={bulkRef}>
-                            <button
-                                onClick={() => selectedRows.length > 0 && !isSavingStatus && setIsBulkOpen((o) => !o)}
-                                disabled={selectedRows.length === 0 || isSavingStatus}
-                                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
-                                    selectedRows.length === 0 || isSavingStatus
-                                        ? 'text-gray-400 bg-gray-50 cursor-not-allowed'
-                                        : 'text-gray-700 bg-white border border-gray-200 hover:bg-gray-50'
-                                }`}
-                            >
-                                Bulk Actions
-                                <MdKeyboardArrowDown size={16} className="text-gray-400" />
-                            </button>
-                            {isBulkOpen && (
-                                <div className="absolute right-0 top-full mt-1 w-40 bg-white border border-gray-100 rounded-lg shadow-lg z-40 py-1">
-                                    {['Suspend', 'Active'].map((action) => (
-                                        <button
-                                            key={action}
-                                            disabled={isSavingStatus}
-                                            onClick={() => handleBulkAction(action)}
-                                            className={`block w-full text-left px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-50 ${
-                                                action === 'Suspend' ? 'text-orange-700 hover:bg-orange-50' : ''
-                                            } ${
-                                                action === 'Active' ? 'text-blue-700 hover:bg-blue-50' : ''
-                                            }`}
-                                        >
-                                            {action}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
                     </div>
                 </div>
 
@@ -331,13 +241,6 @@ const SubAdminList = () => {
                     <table className="w-full text-sm text-left table-fixed">
                         <thead className="border-b border-gray-100 bg-gray-50/50">
                             <tr>
-                                <th className="px-4 py-3.5 w-10">
-                                    <div className="flex items-center cursor-pointer" onClick={toggleAll}>
-                                        {allPageSelected
-                                            ? <MdCheckBox className="text-blue-600 w-5 h-5" />
-                                            : <MdCheckBoxOutlineBlank className="text-gray-300 w-5 h-5" />}
-                                    </div>
-                                </th>
                                 <th className="px-4 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center shrink-0 w-[28%] sm:text-left">Name</th>
                                 <th className="px-4 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center w-[28%]">Permissions</th>
                                 <th className="px-4 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center w-[12%]">Status</th>
@@ -349,9 +252,6 @@ const SubAdminList = () => {
                             {isLoading ? (
                                 shimmerRows.map((_, index) => (
                                     <tr key={`subadmin-skeleton-${index}`}>
-                                        <td className="px-4 py-4">
-                                            <ShimmerBlock className="w-5 h-5 rounded" rounded="rounded" />
-                                        </td>
                                         <td className="px-4 py-4 text-center">
                                             <ShimmerBlock className="mx-auto h-3.5 w-32 rounded-md" />
                                         </td>
@@ -384,13 +284,6 @@ const SubAdminList = () => {
                                     const secondaryLine = sa.email || sa.phone || '—';
                                     return (
                                         <tr key={sa.id} className="hover:bg-gray-50/60 transition-colors">
-                                            <td className="px-4 py-4">
-                                                <div className="flex items-center cursor-pointer" onClick={() => toggleRow(sa.id)}>
-                                                    {selectedRows.includes(sa.id)
-                                                        ? <MdCheckBox className="text-blue-600 w-5 h-5" />
-                                                        : <MdCheckBoxOutlineBlank className="text-gray-300 w-5 h-5" />}
-                                                </div>
-                                            </td>
                                             <td className="px-4 py-4 sm:pl-4 max-w-0">
                                                 <div
                                                     className="flex flex-col sm:flex-row items-center sm:items-start sm:gap-3 cursor-pointer group min-w-0"
@@ -464,7 +357,7 @@ const SubAdminList = () => {
                                 })
                             ) : (
                                 <tr>
-                                    <td colSpan="7" className="px-6 py-16 text-center text-gray-400 text-sm">
+                                    <td colSpan="6" className="px-6 py-16 text-center text-gray-400 text-sm">
                                         No sub-admins found.
                                     </td>
                                 </tr>

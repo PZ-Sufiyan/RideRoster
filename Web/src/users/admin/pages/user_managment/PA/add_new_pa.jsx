@@ -153,8 +153,9 @@ const LocalDocumentSlot = ({ label, hint, value, onFile, onRemove }) => {
 };
 
 // ─── Main Component ───────────────────────────────────────────
-const AddNewPA = () => {
+const AddNewPA = ({ basePath = '/portal', canAddUsers = true }) => {
     const navigate = useNavigate();
+    const paListPath = `${basePath}/users/pa`;
     const avatarRef = useRef();
     const [avatarPreview, setAvatarPreview] = useState(null);
     const [avatarFile, setAvatarFile] = useState(null);
@@ -262,9 +263,11 @@ const AddNewPA = () => {
             !form.password ||
             !form.confirmPassword ||
             !form.contactName?.trim() ||
-            !form.contactPhone?.trim();
+            !form.contactPhone?.trim() ||
+            !form.nationality?.trim() ||
+            !avatarFile;
         if (missing) {
-            pushToast('warning', 'Please fill in all required fields before adding a passenger assistant.');
+            pushToast('warning', 'Please fill in all required personal details and profile picture.');
             return false;
         }
         if (
@@ -280,10 +283,6 @@ const AddNewPA = () => {
         }
         if (safeguardingDoc?.file && !safeguardingExpiry?.trim()) {
             pushToast('warning', 'Safeguarding expiry is required when a safeguarding certificate is uploaded.');
-            return false;
-        }
-        if (!form.nationality?.trim()) {
-            pushToast('warning', 'Nationality is required.');
             return false;
         }
         if (!form.isBritish && !form.rightToWork?.trim()) {
@@ -345,7 +344,7 @@ const AddNewPA = () => {
                 },
             });
             pushToast('success', 'Passenger assistant registered. They must confirm their email before logging in.');
-            navigate('/portal/users/pa');
+            navigate(paListPath);
         } catch (e) {
             const msg = e?.message || 'Could not register passenger assistant.';
             setSubmitError(msg);
@@ -362,6 +361,14 @@ const AddNewPA = () => {
     const showRequired = (value) => submitAttempted && !String(value || '').trim();
     const showPassportDocError = submitAttempted && form.passportNumber?.trim() && !passportDoc?.file;
     const showSafeguardingExpiryError = submitAttempted && safeguardingDoc?.file && !safeguardingExpiry?.trim();
+
+    if (!canAddUsers) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to add users.
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-5">
@@ -461,9 +468,11 @@ const AddNewPA = () => {
             {/* ── Section 2: Profile Picture ── */}
             <Section
                 title="Profile Picture"
-                subtitle="Upload a clear, professional headshot."
+                subtitle="Upload a clear, professional headshot. Required."
             >
-                <div className="flex items-stretch gap-4 border border-gray-200 rounded-xl overflow-hidden">
+                <div className={`flex items-stretch gap-4 border rounded-xl overflow-hidden ${
+                    submitAttempted && !avatarFile ? 'border-red-300' : 'border-gray-200'
+                }`}>
                     <div className="w-24 shrink-0 bg-gray-100 flex items-center justify-center border-r border-gray-200">
                         {avatarPreview ? (
                             <img src={avatarPreview} alt="Preview" className="w-full h-full object-cover" />
@@ -496,6 +505,9 @@ const AddNewPA = () => {
                         }}
                     />
                 </div>
+                {submitAttempted && !avatarFile && (
+                    <p className="text-xs text-red-600 font-medium mt-2">Profile picture is required.</p>
+                )}
             </Section>
 
             {/* ── Section 3: Documents & Certifications ── */}
@@ -687,7 +699,7 @@ const AddNewPA = () => {
                 <div className="flex items-center gap-3">
                     <button
                         type="button"
-                        onClick={() => navigate('/portal/users/pa')}
+                        onClick={() => navigate(paListPath)}
                         disabled={submitting}
                         className="px-5 py-2.5 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
                     >

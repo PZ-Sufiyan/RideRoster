@@ -154,7 +154,7 @@ function sessionStatusTextClass(statusRaw) {
     return map[s] || 'text-gray-600';
 }
 
-const DriverDetail = () => {
+const DriverDetail = ({ basePath = '/portal', canViewUsers = true }) => {
     const navigate = useNavigate();
     const { id } = useParams();
 
@@ -224,8 +224,9 @@ const DriverDetail = () => {
     }, [id]);
 
     useEffect(() => {
+        if (!canViewUsers) return;
         load();
-    }, [load]);
+    }, [canViewUsers, load]);
 
     useEffect(() => {
         setJobHistoryPage(1);
@@ -302,6 +303,14 @@ const DriverDetail = () => {
         );
     };
 
+    if (!canViewUsers) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to view users.
+            </div>
+        );
+    }
+
     if (loading) {
         return (
             <LoadingStatus label="Loading driver profile" className="space-y-6">
@@ -376,7 +385,7 @@ const DriverDetail = () => {
                     </button>
                     <button
                         type="button"
-                        onClick={() => navigate(`/portal/users/drivers/${id}/edit`)}
+                        onClick={() => navigate(`${basePath}/users/drivers/${id}/edit`)}
                         className="flex items-center gap-2 px-4 py-2 bg-[#005580] text-white rounded-lg text-xs font-semibold hover:bg-[#004663]"
                     >
                         <MdEdit size={14} />
@@ -513,7 +522,7 @@ const DriverDetail = () => {
                         {vehicle ? (
                             <button
                                 type="button"
-                                onClick={() => navigate(`/portal/users/vehicles/${vehicle.id}`)}
+                                onClick={() => navigate(`${basePath}/users/vehicles/${vehicle.id}`)}
                                 className="mt-3 w-full text-left rounded-lg border border-gray-100 p-3 hover:bg-gray-50"
                             >
                                 <p className="text-sm font-medium text-gray-900">{[vehicle.make, vehicle.model].filter(Boolean).join(' ') || vehicle.taxi_license_plate_number || 'Vehicle'}</p>
@@ -552,7 +561,7 @@ const DriverDetail = () => {
                     <h2 className="text-[22px] font-bold text-gray-900">Job History</h2>
                     <button
                         type="button"
-                        onClick={() => navigate('/portal/jobs')}
+                        onClick={() => navigate(`${basePath}/jobs`)}
                         className="text-[12px] text-[#005580] font-semibold hover:underline"
                     >
                         View All Jobs

@@ -202,9 +202,10 @@ const DocumentSlot = ({ label, hint, newFile, existingUrl, onFile, onRemove }) =
 };
 
 // ─── Main Component ───────────────────────────────────────────
-const EditPA = () => {
+const EditPA = ({ basePath = '/portal', canEditProfiles = true }) => {
     const navigate = useNavigate();
     const { id } = useParams();
+    const paListPath = `${basePath}/users/pa`;
 
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -326,10 +327,11 @@ const EditPA = () => {
             !form.phone?.trim() ||
             !form.contactName?.trim() ||
             !form.contactPhone?.trim() ||
-            !form.nationality?.trim();
+            !form.nationality?.trim() ||
+            (!avatarFile && !existingAvatarUrl);
 
         if (missing) {
-            pushToast('warning', 'Please fill in all required fields before saving.');
+            pushToast('warning', 'Please fill in all required personal details and profile picture.');
             return false;
         }
         if (
@@ -345,9 +347,10 @@ const EditPA = () => {
             pushToast('warning', 'Passport document is required when a passport number is provided.');
             return false;
         }
-        const safeguardingNewFile = newFiles[PA_DOCUMENT_TYPES.SAFEGUARDING_CERTIFICATE];
-        if (safeguardingNewFile && !safeguardingExpiry?.trim()) {
-            pushToast('warning', 'Safeguarding expiry is required when uploading a safeguarding certificate.');
+        const hasSafeguardingDoc = !!existingDocs[PA_DOCUMENT_TYPES.SAFEGUARDING_CERTIFICATE]?.file_url
+            || newFiles[PA_DOCUMENT_TYPES.SAFEGUARDING_CERTIFICATE] instanceof File;
+        if (hasSafeguardingDoc && !safeguardingExpiry?.trim()) {
+            pushToast('warning', 'Safeguarding expiry is required when a safeguarding certificate is on file.');
             return false;
         }
         if (!form.isBritish && !form.rightToWork?.trim()) {
@@ -355,7 +358,7 @@ const EditPA = () => {
             return false;
         }
         return true;
-    }, [form, newFiles, existingDocs, safeguardingExpiry]);
+    }, [form, newFiles, existingDocs, safeguardingExpiry, avatarFile, existingAvatarUrl]);
 
     const showRequired = (value) => submitAttempted && !String(value || '').trim();
 
@@ -410,7 +413,7 @@ const EditPA = () => {
             });
 
             pushToast('success', 'Passenger assistant updated successfully.');
-            setTimeout(() => navigate('/portal/users/pa'), 1200);
+            setTimeout(() => navigate(paListPath), 1200);
         } catch (e) {
             const msg = e?.message || 'Could not save changes.';
             setSubmitError(msg);
@@ -427,12 +430,23 @@ const EditPA = () => {
     const showPassportDocError = submitAttempted && form.passportNumber?.trim()
         && !existingDocs[PA_DOCUMENT_TYPES.PASSPORT]?.file_url
         && !(newFiles[PA_DOCUMENT_TYPES.PASSPORT] instanceof File);
-    const showSafeguardingExpiryError = submitAttempted && !!newFiles[PA_DOCUMENT_TYPES.SAFEGUARDING_CERTIFICATE] && !safeguardingExpiry?.trim();
+    const hasSafeguardingDoc = !!existingDocs[PA_DOCUMENT_TYPES.SAFEGUARDING_CERTIFICATE]?.file_url
+        || newFiles[PA_DOCUMENT_TYPES.SAFEGUARDING_CERTIFICATE] instanceof File;
+    const showSafeguardingExpiryError = submitAttempted && hasSafeguardingDoc && !safeguardingExpiry?.trim();
+    const showAvatarError = submitAttempted && !avatarFile && !existingAvatarUrl;
 
     // ── Existing doc URLs (for DocumentSlot) ──────────────────
     const existingUrl = (type) => existingDocs[type]?.file_url || null;
 
     // ── Loading / Error states ────────────────────────────────
+    if (!canEditProfiles) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to edit profiles.
+            </div>
+        );
+    }
+
     if (loading) {
         return (
             <LoadingStatus label="Loading passenger assistant edit form" className="space-y-5">
@@ -454,7 +468,7 @@ const EditPA = () => {
         return (
             <div className="flex flex-col items-center justify-center min-h-[300px] gap-4">
                 <p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-4 py-3">{loadError}</p>
-                <button type="button" onClick={() => navigate('/portal/users/pa')} className="text-sm text-[#005580] underline">
+                <button type="button" onClick={() => navigate(paListPath)} className="text-sm text-[#005580] underline">
                     Back to passenger assistants
                 </button>
             </div>
@@ -525,8 +539,10 @@ const EditPA = () => {
             </Section>
 
             {/* ── Section 2: Profile Picture ── */}
-            <Section title="Profile Picture" subtitle="Upload a clear, professional headshot.">
-                <div className="flex items-stretch gap-4 border border-gray-200 rounded-xl overflow-hidden">
+            <Section title="Profile Picture" subtitle="Upload a clear, professional headshot. Required.">
+                <div className={`flex items-stretch gap-4 border rounded-xl overflow-hidden ${
+                    showAvatarError ? 'border-red-300' : 'border-gray-200'
+                }`}>
                     <div className="w-24 shrink-0 bg-gray-100 flex items-center justify-center border-r border-gray-200">
                         {(avatarPreview || existingAvatarUrl) ? (
                             <img
@@ -561,11 +577,14 @@ const EditPA = () => {
                         onChange={(e) => { handleAvatarChange(e.target.files[0]); e.target.value = ''; }}
                     />
                 </div>
+                {showAvatarError && (
+                    <p className="text-xs text-red-600 font-medium mt-2">Profile picture is required.</p>
+                )}
             </Section>
 
             {/* ── Section 3: Documents & Certifications ── */}
             <Section title="Documents &amp; Certifications"
-                subtitle="Documents with a green border are already on file. Click Replace to upload a new version.">
+                subtitle="All documents are optional. If a safeguarding certificate is on file or newly uploaded, its expiry date is required.">
                 <div className="space-y-4">
 
                     {/* Passport — optional number + document (no expiry) */}
@@ -626,7 +645,7 @@ const EditPA = () => {
                                     You can update the expiry date without re-uploading the file.
                                 </p>
                                 {showSafeguardingExpiryError && (
-                                    <p className="text-xs text-red-600 font-medium">Expiry date is required when uploading a new safeguarding certificate.</p>
+                                    <p className="text-xs text-red-600 font-medium">Expiry date is required when a safeguarding certificate is on file.</p>
                                 )}
                             </div>
                         </div>
@@ -770,7 +789,7 @@ const EditPA = () => {
                     </p>
                 )}
                 <div className="flex items-center gap-3">
-                    <button type="button" onClick={() => navigate('/portal/users/pa')} disabled={submitting}
+                    <button type="button" onClick={() => navigate(paListPath)} disabled={submitting}
                         className="px-5 py-2.5 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50">
                         Cancel
                     </button>

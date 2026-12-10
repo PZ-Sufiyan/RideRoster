@@ -5,8 +5,6 @@ import {
     MdMoreVert,
     MdChevronLeft,
     MdChevronRight,
-    MdCheckBoxOutlineBlank,
-    MdCheckBox,
     MdKeyboardArrowDown
 } from 'react-icons/md';
 import { getAllCompanies, toShortCompanyId, updateCompaniesStatusByIds } from '../../../../services/companyService'
@@ -65,7 +63,6 @@ const Companies = () => {
     const [companies, setCompanies] = useState([]);
     const [loading, setLoading] = useState(false);
 
-    const [selectedRows, setSelectedRows] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('All');
     const [activeActionId, setActiveActionId] = useState(null);
@@ -162,21 +159,6 @@ const Companies = () => {
         setCurrentPage(Math.min(Math.max(1, page), totalPages));
     };
 
-    // Selection Logic
-    const toggleSelectAll = () => {
-        if (selectedRows.length === pagedCompanies.length && pagedCompanies.length > 0) {
-            setSelectedRows([]);
-        } else {
-            setSelectedRows(pagedCompanies.map(c => c.id));
-        }
-    };
-
-    const toggleSelectRow = (id) => {
-        setSelectedRows(prev =>
-            prev.includes(id) ? prev.filter(rowId => rowId !== id) : [...prev, id]
-        );
-    };
-
     const handleStatusChange = async (id, newStatus) => {
         try {
             setIsProcessing(true);
@@ -250,15 +232,6 @@ const Companies = () => {
                     <table className="w-full text-sm text-left table-fixed">
                         <thead className="bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                             <tr>
-                                <th className="px-6 py-4 w-10">
-                                    <div className="flex items-center cursor-pointer" onClick={toggleSelectAll}>
-                                        {selectedRows.length === pagedCompanies.length && pagedCompanies.length > 0 ? (
-                                            <MdCheckBox className="text-blue-600 w-5 h-5" />
-                                        ) : (
-                                            <MdCheckBoxOutlineBlank className="text-gray-400 w-5 h-5" />
-                                        )}
-                                    </div>
-                                </th>
                                 <th className="px-6 py-4 w-[22%]">Company</th>
                                 <th className="px-6 py-4 w-[18%]">Contact</th>
                                 <th className="px-6 py-4 w-[22%]">Location</th>
@@ -271,10 +244,6 @@ const Companies = () => {
                             {loading ? (
                                 shimmerRows.map((_, index) => (
                                     <tr key={`company-skeleton-${index}`}>
-                                        {/* checkbox */}
-                                        <td className="px-6 py-4">
-                                            <ShimmerBlock className="w-5 h-5 rounded" rounded="rounded" />
-                                        </td>
                                         {/* company (avatar + name) */}
                                         <td className="px-6 py-4">
                                             <div className="flex items-center gap-3">
@@ -307,15 +276,6 @@ const Companies = () => {
                             ) : pagedCompanies.length > 0 ? (
                                 pagedCompanies.map((company) => (
                                     <tr key={company.id} className="hover:bg-gray-50/80 transition-colors">
-                                        <td className="px-6 py-4">
-                                            <div className="flex items-center cursor-pointer" onClick={() => toggleSelectRow(company.id)}>
-                                                {selectedRows.includes(company.id) ? (
-                                                    <MdCheckBox className="text-blue-600 w-5 h-5" />
-                                                ) : (
-                                                    <MdCheckBoxOutlineBlank className="text-gray-300 w-5 h-5" />
-                                                )}
-                                            </div>
-                                        </td>
                                         <td className="px-6 py-4 font-medium text-gray-900 max-w-0">
                                             <Link
                                                 to={`/platform/companies/review/${toShortCompanyId(company.id)}`}
@@ -391,7 +351,7 @@ const Companies = () => {
                                 ))
                             ) : (
                                 <tr>
-                                    <td colSpan="7" className="px-6 py-20 text-center text-gray-500">
+                                    <td colSpan="6" className="px-6 py-20 text-center text-gray-500">
                                         <div className="flex flex-col items-center gap-2">
                                             <span className="text-lg font-medium text-gray-900">No companies found</span>
                                             <p className="text-sm">Try adjusting your search or status filter.</p>

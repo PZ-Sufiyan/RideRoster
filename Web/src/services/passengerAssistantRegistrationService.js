@@ -70,6 +70,7 @@ export async function registerPassengerAssistantWithAuthAndRecords({
   }
   if (!cleanString(personal?.contactName)) throw new Error('Emergency contact name is required.')
   if (!cleanString(personal?.contactPhone)) throw new Error('Emergency contact phone is required.')
+  if (!avatarFile) throw new Error('Profile picture is required.')
 
   const passportNumber = toNullableString(personal?.passportNumber)
   const passportFile = files[PA_DOCUMENT_TYPES.PASSPORT]

@@ -1,5 +1,10 @@
 import JobCalendarView from '../../../../components/JobCalendarView';
 
-const JobCalendar = () => <JobCalendarView createJobPath="/portal/jobs/add-job" />;
+const JobCalendar = ({ basePath = '/portal', canCreateJobs = true }) => (
+    <JobCalendarView
+        createJobPath={`${basePath}/jobs/add-job`}
+        showCreateJob={canCreateJobs}
+    />
+);
 
 export default JobCalendar;

@@ -34,7 +34,8 @@ function toBoolean(v) {
   return s === 'true' || s === 'yes' || s === '1'
 }
 
-export const REQUIRED_VEHICLE_DOC_TYPES = [
+/** Optional vehicle document types that may be uploaded at registration. */
+export const OPTIONAL_VEHICLE_DOC_TYPES = [
   'v5_front',
   'v5_inside',
   'mot_certificate',
@@ -42,8 +43,11 @@ export const REQUIRED_VEHICLE_DOC_TYPES = [
   'insurance_certificate',
 ]
 
+/** @deprecated Docs are no longer required at registration. */
+export const REQUIRED_VEHICLE_DOC_TYPES = OPTIONAL_VEHICLE_DOC_TYPES
+
 /**
- * Registers a company vehicle with documents. driver_id stays null until assigned.
+ * Registers a company vehicle with optional documents. driver_id stays null until assigned.
  */
 export async function registerVehicleWithRecords({
   companyId,
@@ -53,15 +57,25 @@ export async function registerVehicleWithRecords({
 }) {
   if (!companyId) throw new Error('Company is required.')
 
-  for (const key of REQUIRED_VEHICLE_DOC_TYPES) {
-    if (!vehicleFiles[key]) throw new Error(`Missing required document: ${key.replace(/_/g, ' ')}`)
+  if (vehicleFiles.mot_certificate && !toDateOrNull(expiry.mot)) {
+    throw new Error('MOT expiry date is required when an MOT certificate is uploaded.')
   }
-  if (!vehicleFiles.vehicle_photo) {
-    throw new Error('Vehicle photo is required.')
+  if (vehicleFiles.taxi_license_plate && !toDateOrNull(expiry.taxiPlate)) {
+    throw new Error('Taxi plate expiry date is required when a taxi license plate document is uploaded.')
+  }
+  if (vehicleFiles.insurance_certificate && !toDateOrNull(expiry.insurance)) {
+    throw new Error('Insurance expiry date is required when an insurance certificate is uploaded.')
   }
 
   const taxiPlate = cleanString(vehicle?.taxiLicensePlate)
   if (!taxiPlate) throw new Error('Taxi license plate number is required.')
+  if (!cleanString(vehicle?.registrationNumber)) throw new Error('Registration number is required.')
+  if (!cleanString(vehicle?.make)) throw new Error('Make is required.')
+  if (!cleanString(vehicle?.model)) throw new Error('Model is required.')
+  if (!cleanString(vehicle?.vehicleColour)) throw new Error('Vehicle colour is required.')
+  if (!toDateOrNull(vehicle?.yearOfFirstRegistration)) throw new Error('Year of first registration is required.')
+  if (!cleanString(vehicle?.licensingType)) throw new Error('Licensing type is required.')
+  if (!cleanString(vehicle?.bodyStyle)) throw new Error('Vehicle type is required.')
 
   const uploadedForRollback = []
   let vehicleId = null
@@ -98,29 +112,33 @@ export async function registerVehicleWithRecords({
     vehicleId = vehicleRow?.id
     if (!vehicleId) throw new Error('Vehicle record was not created.')
 
-    const photoMeta = await uploadDriverVehicleDocument({
-      companyId,
-      kind: 'vehicle',
-      scopeId: vehicleId,
-      documentType: 'vehicle_photo',
-      file: vehicleFiles.vehicle_photo,
-    })
-    pushUpload(photoMeta)
-
-    const { error: vehiclePhotoErr } = await supabaseAdmin
-      .from('vehicles')
-      .update({
-        vehicle_photo_url: photoMeta.file_url,
-        updated_at: new Date().toISOString(),
+    if (vehicleFiles.vehicle_photo) {
+      const photoMeta = await uploadDriverVehicleDocument({
+        companyId,
+        kind: 'vehicle',
+        scopeId: vehicleId,
+        documentType: 'vehicle_photo',
+        file: vehicleFiles.vehicle_photo,
       })
-      .eq('id', vehicleId)
+      pushUpload(photoMeta)
 
-    if (vehiclePhotoErr) throw vehiclePhotoErr
+      const { error: vehiclePhotoErr } = await supabaseAdmin
+        .from('vehicles')
+        .update({
+          vehicle_photo_url: photoMeta.file_url,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', vehicleId)
+
+      if (vehiclePhotoErr) throw vehiclePhotoErr
+    }
 
     const vehicleDocRows = []
 
-    for (const documentType of REQUIRED_VEHICLE_DOC_TYPES) {
+    for (const documentType of OPTIONAL_VEHICLE_DOC_TYPES) {
       const file = vehicleFiles[documentType]
+      if (!file) continue
+
       let expiryDate = null
       if (documentType === 'mot_certificate') expiryDate = toDateOrNull(expiry.mot)
       if (documentType === 'taxi_license_plate') expiryDate = toDateOrNull(expiry.taxiPlate)
@@ -144,8 +162,10 @@ export async function registerVehicleWithRecords({
       })
     }
 
-    const { error: insertVehicleDocsErr } = await supabaseAdmin.from('vehicle_documents').insert(vehicleDocRows)
-    if (insertVehicleDocsErr) throw insertVehicleDocsErr
+    if (vehicleDocRows.length) {
+      const { error: insertVehicleDocsErr } = await supabaseAdmin.from('vehicle_documents').insert(vehicleDocRows)
+      if (insertVehicleDocsErr) throw insertVehicleDocsErr
+    }
 
     return { vehicleId }
   } catch (err) {

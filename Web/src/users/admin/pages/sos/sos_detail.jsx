@@ -89,7 +89,12 @@ const distanceKmBetween = (lat1, lng1, lat2, lng2) => {
     return earthRadiusKm * c
 }
 
-const SOSDetail = () => {
+const SOSDetail = ({
+    basePath = '/portal',
+    canViewSos = true,
+    canResolveSos = true,
+    canViewJobs = true,
+} = {}) => {
     const navigate = useNavigate()
     const location = useLocation()
     const { id: sosId } = useParams()
@@ -257,7 +262,7 @@ const SOSDetail = () => {
             if (!companyId) throw new Error('No company linked to your account.')
 
             await resolveSosForCompany(detail.sos.id, companyId)
-            navigate('/portal/sos')
+            navigate(`${basePath}/sos`)
         } catch (e) {
             setError(e?.message || 'Could not resolve alert.')
         } finally {
@@ -296,7 +301,16 @@ const SOSDetail = () => {
     const savedNotes = (detail?.sos?.notes || '').trim()
     const isDefaultNote = isDefaultSosNote(savedNotes)
     const hasValidNotes = savedNotes.length >= MIN_NOTES_LENGTH && !isDefaultNote
-    const canResolve = !resolving && !isResolved && !!detail && hasValidNotes
+    const canResolveAlert =
+        canResolveSos && !resolving && !isResolved && !!detail && hasValidNotes
+
+    if (!canViewSos) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to view SOS alerts.
+            </div>
+        )
+    }
 
     return (
         <div className="relative -m-6 mt-1 h-[calc(100vh-64px)] overflow-hidden bg-gray-100 font-sans">
@@ -335,7 +349,7 @@ const SOSDetail = () => {
                     </div>
                     <button
                         type="button"
-                        onClick={() => navigate('/portal/sos')}
+                        onClick={() => navigate(`${basePath}/sos`)}
                         className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors shrink-0"
                     >
                         <MdClose size={24} />
@@ -526,35 +540,37 @@ const SOSDetail = () => {
                                 )}
                             </section>
 
-                            <section>
-                                <h3 className="text-sm font-bold text-gray-700 mb-3 uppercase tracking-wider text-[11px]">
-                                    Note Message
-                                </h3>
-                                <div className="space-y-2.5">
-                                    <textarea
-                                        rows={4}
-                                        value={noteMessage}
-                                        onChange={(e) => setNoteMessage(e.target.value)}
-                                        placeholder="Add notes for this SOS alert"
-                                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 resize-y focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={handleSaveNotes}
-                                        disabled={savingNotes || !detail?.sos?.id}
-                                        className="px-4 py-2 bg-[#005580] text-white rounded-lg text-sm font-semibold hover:bg-[#004766] disabled:opacity-50 disabled:pointer-events-none"
-                                    >
-                                        {savingNotes ? 'Saving...' : 'Save Notes'}
-                                    </button>
-                                    {!isResolved && !hasValidNotes && (
-                                        <p className="text-xs text-gray-500">
-                                            {isDefaultNote
-                                                ? `Replace the default SOS note with a real resolution note (at least ${MIN_NOTES_LENGTH} characters) to enable resolving this alert.`
-                                                : `Save notes with at least ${MIN_NOTES_LENGTH} characters to enable resolving this alert.`}
-                                        </p>
-                                    )}
-                                </div>
-                            </section>
+                            {canResolveSos && (
+                                <section>
+                                    <h3 className="text-sm font-bold text-gray-700 mb-3 uppercase tracking-wider text-[11px]">
+                                        Note Message
+                                    </h3>
+                                    <div className="space-y-2.5">
+                                        <textarea
+                                            rows={4}
+                                            value={noteMessage}
+                                            onChange={(e) => setNoteMessage(e.target.value)}
+                                            placeholder="Add notes for this SOS alert"
+                                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 resize-y focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={handleSaveNotes}
+                                            disabled={savingNotes || !detail?.sos?.id}
+                                            className="px-4 py-2 bg-[#005580] text-white rounded-lg text-sm font-semibold hover:bg-[#004766] disabled:opacity-50 disabled:pointer-events-none"
+                                        >
+                                            {savingNotes ? 'Saving...' : 'Save Notes'}
+                                        </button>
+                                        {!isResolved && !hasValidNotes && (
+                                            <p className="text-xs text-gray-500">
+                                                {isDefaultNote
+                                                    ? `Replace the default SOS note with a real resolution note (at least ${MIN_NOTES_LENGTH} characters) to enable resolving this alert.`
+                                                    : `Save notes with at least ${MIN_NOTES_LENGTH} characters to enable resolving this alert.`}
+                                            </p>
+                                        )}
+                                    </div>
+                                </section>
+                            )}
                         </>
                     )}
                 </div>
@@ -562,29 +578,35 @@ const SOSDetail = () => {
                 <div className="p-6 border-t border-gray-100 flex gap-3">
                     <button
                         type="button"
-                        disabled={!detail?.job?.id}
-                        onClick={() => detail?.job?.id && navigate(`/portal/jobs/${detail.job.id}`)}
+                        disabled={!detail?.job?.id || !canViewJobs}
+                        onClick={() =>
+                            detail?.job?.id &&
+                            canViewJobs &&
+                            navigate(`${basePath}/jobs/${detail.job.id}`)
+                        }
                         className="flex-1 py-3 px-4 border border-gray-200 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors shadow-sm disabled:opacity-40 disabled:pointer-events-none"
                     >
                         View Job Details
                     </button>
-                    <button
-                        type="button"
-                        disabled={!canResolve}
-                        onClick={handleResolve}
-                        title={
-                            isResolved
-                                ? 'This SOS alert is already resolved.'
-                                : isDefaultNote
-                                  ? 'Replace the default SOS note with a real resolution note before resolving.'
-                                  : !hasValidNotes
-                                    ? `Save notes with at least ${MIN_NOTES_LENGTH} characters before resolving.`
-                                    : undefined
-                        }
-                        className="flex-1 py-3 px-4 bg-red-500 text-white rounded-xl text-sm font-bold hover:bg-red-600 transition-shadow shadow-md shadow-red-200 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
-                    >
-                        {isResolved ? 'Already resolved' : resolving ? 'Resolving…' : 'Resolve Alert'}
-                    </button>
+                    {canResolveSos && (
+                        <button
+                            type="button"
+                            disabled={!canResolveAlert}
+                            onClick={handleResolve}
+                            title={
+                                isResolved
+                                    ? 'This SOS alert is already resolved.'
+                                    : isDefaultNote
+                                      ? 'Replace the default SOS note with a real resolution note before resolving.'
+                                      : !hasValidNotes
+                                        ? `Save notes with at least ${MIN_NOTES_LENGTH} characters before resolving.`
+                                        : undefined
+                            }
+                            className="flex-1 py-3 px-4 bg-red-500 text-white rounded-xl text-sm font-bold hover:bg-red-600 transition-shadow shadow-md shadow-red-200 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
+                        >
+                            {isResolved ? 'Already resolved' : resolving ? 'Resolving…' : 'Resolve Alert'}
+                        </button>
+                    )}
                 </div>
             </div>
         </div>

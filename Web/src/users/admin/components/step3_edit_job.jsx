@@ -22,6 +22,7 @@ import DriverFleetFilterRadios, {
     paMatchesFleetFilter,
 } from '../../../components/DriverFleetFilterRadios';
 import { formatPaTypeLabel } from '../../../utils/fleet';
+import { useJobsNav } from '../../../context/jobsNavContext';
 
 // ── Confirm removal dialog ────────────────────────────────────────────────────
 
@@ -61,6 +62,8 @@ const RemoveConfirm = ({ open, label, onConfirm, onCancel, completedJob = false 
 const Step3EditJob = ({ setToasts }) => {
     const navigate = useNavigate();
     const { id }   = useParams();
+    const { basePath } = useJobsNav();
+    const jobsBase = `${basePath}/jobs`;
 
     const {
         bundle, step3Draft, setStep3Draft,
@@ -199,7 +202,7 @@ const Step3EditJob = ({ setToasts }) => {
         try {
             await saveAllChanges();
             pushToast('success', 'Job updated. Passenger schedules regenerated.');
-            navigate(`/portal/jobs/${id}`);
+            navigate(`${jobsBase}/${id}`);
         } catch (e) {
             pushToast('error', e?.message || 'Could not save changes.');
         }
@@ -521,7 +524,7 @@ const Step3EditJob = ({ setToasts }) => {
 
             {/* Bottom Bar */}
             <div className="fixed bottom-0 left-0 right-0 lg:left-64 bg-white border-t border-gray-100 px-6 py-4 flex items-center justify-between z-20 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
-                <button type="button" onClick={() => navigate(`/portal/jobs/${id}/edit?step=2`)} disabled={saveInProgress}
+                <button type="button" onClick={() => navigate(`${jobsBase}/${id}/edit?step=2`)} disabled={saveInProgress}
                     className="text-[14px] font-bold text-gray-500 hover:text-gray-900 transition-colors disabled:opacity-50">
                     Back
                 </button>

@@ -39,9 +39,6 @@ import Admin_AddPassenger from './users/admin/pages/user_managment/passenger/add
 import Admin_EditPassenger from './users/admin/pages/user_managment/passenger/edit_passenger';
 import Admin_PassengerDetail from './users/admin/pages/user_managment/passenger/passenger_detail';
 import Admin_OffDayRequests from './users/admin/pages/user_managment/off_day_requests/off_day_requests';
-import Admin_AssignRoute from './users/admin/pages/user_managment/passenger/assign_route';
-import Admin_RouteReview from './users/admin/pages/user_managment/passenger/route_review';
-import Admin_SuccessConfirmation from './users/admin/pages/user_managment/passenger/success_confirmation';
 import Admin_Notifications from './users/admin/pages/notification/notification';
 import Admin_SOSPage from './users/admin/pages/sos/sos';
 import Admin_SOSDetail from './users/admin/pages/sos/sos_detail';
@@ -72,9 +69,6 @@ import SubAdmin_Passengers from './users/subAdmin/pages/user_managment/passenger
 import SubAdmin_AddPassenger from './users/subAdmin/pages/user_managment/passenger/add_new_passenger';
 import SubAdmin_EditPassenger from './users/subAdmin/pages/user_managment/passenger/edit_passenger';
 import SubAdmin_PassengerDetail from './users/subAdmin/pages/user_managment/passenger/passenger_detail';
-import SubAdmin_AssignRoute from './users/subAdmin/pages/user_managment/passenger/assign_route';
-import SubAdmin_RouteReview from './users/subAdmin/pages/user_managment/passenger/route_review';
-import SubAdmin_SuccessConfirmation from './users/subAdmin/pages/user_managment/passenger/success_confirmation';
 import SubAdmin_JobsList from './users/subAdmin/pages/job_managment/jobs_list';
 import SubAdmin_JobDetail from './users/subAdmin/pages/job_managment/job_detail';
 import SubAdmin_EditJob from './users/subAdmin/pages/job_managment/edit_job';
@@ -178,9 +172,6 @@ function App() {
                 <Route path="/portal/users/passengers" element={<Admin_Passengers />} />
                 <Route path="/portal/users/passengers/add" element={<Admin_AddPassenger />} />
                 <Route path="/portal/users/passengers/:id/edit" element={<Admin_EditPassenger />} />
-                <Route path="/portal/users/passengers/assign" element={<Admin_AssignRoute />} />
-                <Route path="/portal/users/passengers/assign/review" element={<Admin_RouteReview />} />
-                <Route path="/portal/users/passengers/assign/success" element={<Admin_SuccessConfirmation />} />
                 <Route path="/portal/users/passengers/:id" element={<Admin_PassengerDetail />} />
                 <Route path="/portal/users/off-day-requests" element={<Admin_OffDayRequests />} />
                 <Route path="/portal/jobs" element={<Admin_JobsList />} />
@@ -327,30 +318,6 @@ function App() {
                 element={
                   <SubAdminProtectedPage permission="edit_profiles">
                     <SubAdmin_EditPassenger />
-                  </SubAdminProtectedPage>
-                }
-              />
-              <Route
-                path="/team/users/passengers/assign"
-                element={
-                  <SubAdminProtectedPage permission="view_users">
-                    <SubAdmin_AssignRoute />
-                  </SubAdminProtectedPage>
-                }
-              />
-              <Route
-                path="/team/users/passengers/assign/review"
-                element={
-                  <SubAdminProtectedPage permission="view_users">
-                    <SubAdmin_RouteReview />
-                  </SubAdminProtectedPage>
-                }
-              />
-              <Route
-                path="/team/users/passengers/assign/success"
-                element={
-                  <SubAdminProtectedPage permission="view_users">
-                    <SubAdmin_SuccessConfirmation />
                   </SubAdminProtectedPage>
                 }
               />

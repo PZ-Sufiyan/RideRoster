@@ -85,8 +85,14 @@ const ITEMS_PER_PAGE = 10;
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-const ActiveJobs = () => {
+const JobsList = ({
+    basePath = '/portal',
+    canViewJobs = true,
+    canCreateJobs = true,
+    canEditJobs = true,
+}) => {
     const navigate = useNavigate();
+    const jobsBase = `${basePath}/jobs`;
     const {
         companyId,
         jobs,
@@ -100,7 +106,6 @@ const ActiveJobs = () => {
         setJobs,
         setJobsMinimal,
     } = useJobsList();
-    const [selectedRows, setSelectedRows] = useState([]);
     const [activeMenu, setActiveMenu] = useState(null);
     const [showAssignDriver, setShowAssignDriver] = useState(false);
     const [showAssignPA, setShowAssignPA] = useState(false);
@@ -184,15 +189,10 @@ const ActiveJobs = () => {
         }
     }, [loadError]);
 
-    const toggleRow = (id) => {
-        setSelectedRows((prev) =>
-            prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id]
-        );
-    };
-
     // ── Open modals ────────────────────────────────────────────────────────
 
     const handleAssignDriver = (job) => {
+        if (!canEditJobs) return;
         if (isJobCompleted(job)) {
             pushToast('warning', COMPLETED_JOB_ASSIGN_ERROR);
             setActiveMenu(null);
@@ -208,6 +208,7 @@ const ActiveJobs = () => {
     };
 
     const handleAssignPA = (job) => {
+        if (!canEditJobs) return;
         if (isJobCompleted(job)) {
             pushToast('warning', COMPLETED_JOB_ASSIGN_ERROR);
             setActiveMenu(null);
@@ -224,12 +225,14 @@ const ActiveJobs = () => {
     // ── Remove (with confirmation) ─────────────────────────────────────────
 
     const handleRemoveDriver = (job) => {
+        if (!canEditJobs) return;
         setActiveMenu(null);
         setActionMenuAnchor(null);
         setConfirmDialog({ open: true, type: 'driver', job });
     };
 
     const handleRemovePA = (job) => {
+        if (!canEditJobs) return;
         setActiveMenu(null);
         setActionMenuAnchor(null);
         setConfirmDialog({ open: true, type: 'pa', job });
@@ -271,6 +274,7 @@ const ActiveJobs = () => {
     // ── Assign driver (with validation) ───────────────────────────────────
 
     const assignDriverToJob = async (jobId, driverRow) => {
+        if (!canEditJobs) return;
         setAssigningDriverId(driverRow.id);
         try {
             // Run server-side validation before writing
@@ -295,6 +299,7 @@ const ActiveJobs = () => {
     // ── Assign PA ─────────────────────────────────────────────────────────
 
     const assignPaToJob = async (jobId, paRow) => {
+        if (!canEditJobs) return;
         setAssigningPaId(paRow.id);
         try {
             await updateJobAssignedPa(jobId, paRow.id);
@@ -400,6 +405,14 @@ const ActiveJobs = () => {
 
     // ── Render ─────────────────────────────────────────────────────────────
 
+    if (!canViewJobs) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to view jobs.
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-6">
             {/* Remove confirmation */}
@@ -428,19 +441,21 @@ const ActiveJobs = () => {
                 </div>
                 <div className="flex items-center gap-3">
                     <button
-                        onClick={() => navigate('/portal/jobs/calendar')}
+                        onClick={() => navigate(`${jobsBase}/calendar`)}
                         className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-lg text-[14px] font-semibold text-gray-700 bg-white hover:bg-gray-50 transition-all"
                     >
                         <MdEventNote size={18} />
                         View Calendar
                     </button>
-                    <button
-                        onClick={() => navigate('/portal/jobs/add-job')}
-                        className="flex items-center gap-2 px-4 py-2 bg-[#004D6D] text-white rounded-lg text-[14px] font-semibold hover:bg-[#003c55] transition-all shadow-sm"
-                    >
-                        <MdAdd size={20} />
-                        Create New Job
-                    </button>
+                    {canCreateJobs ? (
+                        <button
+                            onClick={() => navigate(`${jobsBase}/add-job`)}
+                            className="flex items-center gap-2 px-4 py-2 bg-[#004D6D] text-white rounded-lg text-[14px] font-semibold hover:bg-[#003c55] transition-all shadow-sm"
+                        >
+                            <MdAdd size={20} />
+                            Create New Job
+                        </button>
+                    ) : null}
                 </div>
             </div>
 
@@ -481,9 +496,6 @@ const ActiveJobs = () => {
                     <table className="w-full text-left table-fixed">
                         <thead className="bg-[#F9FAFB] border-b border-gray-100">
                             <tr>
-                                <th className="px-6 py-4 w-10">
-                                    <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-[#004D6D] focus:ring-[#004D6D] cursor-pointer" />
-                                </th>
                                 <th className="px-6 py-4 text-[11px] font-bold text-gray-500 uppercase tracking-wider w-[22%]">Job ID / Route</th>
                                 <th className="px-6 py-4 text-[11px] font-bold text-gray-500 uppercase tracking-wider text-center w-[14%]">Schedule</th>
                                 <th className="px-6 py-4 text-[11px] font-bold text-gray-500 uppercase tracking-wider w-[18%]">Driver & Vehicle</th>
@@ -497,7 +509,6 @@ const ActiveJobs = () => {
                             {loading &&
                                 Array.from({ length: ITEMS_PER_PAGE }).map((_, i) => (
                                     <tr key={`jobs-skeleton-${i}`}>
-                                        <td className="px-6 py-5"><ShimmerBlock className="w-4 h-4 rounded" rounded="rounded" /></td>
                                         <td className="px-6 py-5">
                                             <div className="space-y-2">
                                                 <ShimmerBlock className="h-3.5 w-32 rounded-md" />
@@ -527,17 +538,9 @@ const ActiveJobs = () => {
                                 ))}
                             {!loading && paginatedJobs.map((job, idx) => (
                                 <tr key={job.id} className="hover:bg-gray-50/50 transition-all">
-                                    <td className="px-6 py-5">
-                                        <input
-                                            type="checkbox"
-                                            checked={selectedRows.includes(job.id)}
-                                            onChange={() => toggleRow(job.id)}
-                                            className="w-4 h-4 rounded border-gray-300 text-[#004D6D] focus:ring-[#004D6D] cursor-pointer"
-                                        />
-                                    </td>
                                     <td className="px-6 py-5 max-w-0">
                                         <Link
-                                            to={`/portal/jobs/${job.id}`}
+                                            to={`${jobsBase}/${job.id}`}
                                             className="block rounded-lg -m-1 p-1 text-left min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#004D6D]/30"
                                         >
                                             <p className="text-[14px] font-bold text-gray-900 hover:text-[#004D6D] transition-colors truncate" title={job.displayId}>
@@ -567,13 +570,15 @@ const ActiveJobs = () => {
                                             </div>
                                         ) : isJobCompleted(job) ? (
                                             <span className="text-[11px] text-gray-400 font-medium">Unassigned</span>
-                                        ) : (
+                                        ) : canEditJobs ? (
                                             <button
                                                 onClick={() => handleAssignDriver(job)}
                                                 className="px-4 py-1.5 bg-orange-50 text-orange-600 rounded-lg text-[11px] font-bold border border-orange-100 hover:bg-orange-100 transition-all"
                                             >
                                                 Assign Driver
                                             </button>
+                                        ) : (
+                                            <span className="text-[11px] text-gray-400 font-medium">—</span>
                                         )}
                                     </td>
                                     <td className="px-6 py-5 text-center max-w-0">
@@ -581,11 +586,11 @@ const ActiveJobs = () => {
                                             const statusNorm = String(job.driverApprovalStatus || '').trim().toLowerCase();
                                             const isCounter = ['counter request', 'counter requested'].includes(statusNorm);
 
-                                            if (isCounter) {
+                                            if (isCounter && canEditJobs) {
                                                 return (
                                                     <button
                                                         type="button"
-                                                        onClick={() => navigate(`/portal/jobs/${job.id}/counter-offer`)}
+                                                        onClick={() => navigate(`${jobsBase}/${job.id}/counter-offer`)}
                                                         className="inline-flex flex-col items-center gap-1 group max-w-full"
                                                     >
                                                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-600 group-hover:bg-amber-100 transition-colors">
@@ -640,7 +645,7 @@ const ActiveJobs = () => {
                             ))}
                             {!loading && filteredJobs.length === 0 && (
                                 <tr>
-                                    <td colSpan={8} className="px-6 py-16 text-center text-[14px] text-gray-500 font-medium">
+                                    <td colSpan={7} className="px-6 py-16 text-center text-[14px] text-gray-500 font-medium">
                                         No jobs match the selected status filter.
                                     </td>
                                 </tr>
@@ -949,13 +954,15 @@ const ActiveJobs = () => {
                                     const job = paginatedJobs[activeMenu];
                                     setActiveMenu(null);
                                     setActionMenuAnchor(null);
-                                    navigate(`/portal/jobs/${job.id}`);
+                                    navigate(`${jobsBase}/${job.id}`);
                                 }}
                                 className="w-full flex items-center px-4 py-2.5 text-[13px] text-gray-700 hover:bg-gray-50 text-left font-medium border-b border-gray-50"
                             >
                                 View Details
                             </button>
 
+                            {canEditJobs && (
+                            <>
                             {/* Driver: Add or Remove */}
                             {paginatedJobs[activeMenu].driver ? (
                                 <>
@@ -1027,6 +1034,8 @@ const ActiveJobs = () => {
                                 )}
                             </div>
                             )}
+                            </>
+                            )}
                         </div>
                     </div>,
                     document.body
@@ -1035,4 +1044,4 @@ const ActiveJobs = () => {
     );
 };
 
-export default ActiveJobs;
+export default JobsList;

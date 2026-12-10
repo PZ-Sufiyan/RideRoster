@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MdCheck } from 'react-icons/md';
 import { ToastStack } from '../../../../utils/Toast';
+import { JobsNavProvider } from '../../../../context/jobsNavContext';
 import Step1Job from '../../components/step1_job';
 import Step2Job from '../../components/step2_job';
 import Step3Job from '../../components/step3_job';
@@ -46,25 +47,35 @@ const StepIndicator = ({ currentStep }) => (
 
 // ─── Main AddJob Page ─────────────────────────────────────────────────────────
 
-const AddJob = () => {
+const AddJob = ({ basePath = '/portal', canCreateJobs = true }) => {
     const [searchParams] = useSearchParams();
     const [toasts, setToasts] = useState([]);
 
     const currentStep = Math.min(3, Math.max(1, Number(searchParams.get('step')) || 1));
 
+    if (!canCreateJobs) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to create jobs.
+            </div>
+        );
+    }
+
     return (
-        <div className="max-w-[1280px] mx-auto pb-20">
-            <ToastStack
-                toasts={toasts}
-                onClose={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
-            />
+        <JobsNavProvider basePath={basePath}>
+            <div className="max-w-[1280px] mx-auto pb-20">
+                <ToastStack
+                    toasts={toasts}
+                    onClose={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+                />
 
-            <StepIndicator currentStep={currentStep} />
+                <StepIndicator currentStep={currentStep} />
 
-            {currentStep === 1 && <Step1Job setToasts={setToasts} />}
-            {currentStep === 2 && <Step2Job setToasts={setToasts} />}
-            {currentStep === 3 && <Step3Job setToasts={setToasts} />}
-        </div>
+                {currentStep === 1 && <Step1Job setToasts={setToasts} />}
+                {currentStep === 2 && <Step2Job setToasts={setToasts} />}
+                {currentStep === 3 && <Step3Job setToasts={setToasts} />}
+            </div>
+        </JobsNavProvider>
     );
 };
 

@@ -126,6 +126,18 @@ export async function updatePAWithRecords({
     throw new Error('Passport document is required when a passport number is provided.')
   }
 
+  const hasSafeguardingDoc = !!(
+    files[PA_DOCUMENT_TYPES.SAFEGUARDING_CERTIFICATE] ||
+    existingDocs[PA_DOCUMENT_TYPES.SAFEGUARDING_CERTIFICATE]?.file_url
+  )
+  if (hasSafeguardingDoc && !toDateOrNull(expiry.safeguarding)) {
+    throw new Error('Safeguarding expiry date is required when a safeguarding certificate is on file.')
+  }
+
+  if (!avatarFile && !existingAvatarUrl) {
+    throw new Error('Profile picture is required.')
+  }
+
   // ── 1. Update PA row ──────────────────────────────────────
   const paUpdates = {
     first_name: cleanString(personal?.firstName),

@@ -169,9 +169,18 @@ const UploadBox = ({ label, required, hint, file, onFileChange, accept = 'applic
 };
 
 // ─── Expiry date (stored as YYYY-MM-DD for Postgres `date`) ────
-const ExpiryDateField = ({ value, onChange, className = '', showError = false, errorText = 'Expiry date is required.' }) => (
+const ExpiryDateField = ({
+    value,
+    onChange,
+    className = '',
+    required = false,
+    showError = false,
+    errorText = 'Expiry date is required when this document is uploaded.',
+}) => (
     <div className={`flex flex-col gap-2 ${className}`}>
-        <span className="text-xs font-semibold text-gray-700">Expiry date</span>
+        <span className="text-xs font-semibold text-gray-700">
+            Expiry date{required && <span className="text-red-500 ml-0.5">*</span>}
+        </span>
         <input
             type="date"
             value={value || ''}
@@ -203,8 +212,9 @@ const initialFilesState = {
     safeguarding_certificate: null,
 };
 
-const AddNewDriver = () => {
+const AddNewDriver = ({ basePath = '/portal' }) => {
     const navigate = useNavigate();
+    const driversListPath = `${basePath}/users/drivers`;
     const avatarRef = useRef();
     const [avatarPreview, setAvatarPreview] = useState(null);
     const [avatarFile, setAvatarFile] = useState(null);
@@ -280,28 +290,37 @@ const AddNewDriver = () => {
         if (getPhoneValidationError(form.emergencyPhone, { required: true, label: 'Emergency contact phone' })) missingFields.push('emergencyPhone');
         if (!form.nationality?.trim()) missingFields.push('nationality');
         if (!avatarFile) missingFields.push('avatarFile');
-        if (form.passport?.trim() && !files.passport) missingFields.push('passport');
-        if (!form.licenseNo?.trim()) missingFields.push('licenseNo');
-        if (!form.licenseExpiry) missingFields.push('licenseExpiry');
-        if (!form.taxiBadgeExpiry) missingFields.push('taxiBadgeExpiry');
-        if (!form.dbsExpiry) missingFields.push('dbsExpiry');
-        if (!form.dbsUpdateId?.trim()) missingFields.push('dbsUpdateId');
 
-        if (!files.driving_license_front) missingFields.push('driving_license_front');
-        if (!files.driving_license_back) missingFields.push('driving_license_back');
-        if (!files.taxi_badge_front) missingFields.push('taxi_badge_front');
-        if (!files.taxi_badge_back) missingFields.push('taxi_badge_back');
-        if (!files.dbs_certificate_front) missingFields.push('dbs_certificate_front');
-        if (!files.dbs_certificate_back) missingFields.push('dbs_certificate_back');
+        // Documents optional — but passport file required if passport number is set
+        if (form.passport?.trim() && !files.passport) missingFields.push('passport');
+
+        // If any doc in a group is uploaded, its expiry date is required
+        if (files.driving_license_front || files.driving_license_back) {
+            if (!form.licenseExpiry) missingFields.push('licenseExpiry');
+        }
+        if (files.taxi_badge_front || files.taxi_badge_back) {
+            if (!form.taxiBadgeExpiry) missingFields.push('taxiBadgeExpiry');
+        }
+        if (files.dbs_certificate_front || files.dbs_certificate_back) {
+            if (!form.dbsExpiry) missingFields.push('dbsExpiry');
+        }
+        if (files.safeguarding_certificate && !form.safeguardingExpiry) {
+            missingFields.push('safeguardingExpiry');
+        }
 
         setMissingKeys(missingFields);
 
         if (missingFields.length) {
-            pushToast('warning', 'Please fill in all required fields and documents before registering the driver.');
+            pushToast('warning', 'Please fill in all required personal details. Expiry dates are required for any uploaded documents.');
             return false;
         }
         return true;
     };
+
+    const hasLicenseDocs = !!(files.driving_license_front || files.driving_license_back);
+    const hasTaxiBadgeDocs = !!(files.taxi_badge_front || files.taxi_badge_back);
+    const hasDbsDocs = !!(files.dbs_certificate_front || files.dbs_certificate_back);
+    const hasSafeguardingDoc = !!files.safeguarding_certificate;
     const showMissing = (key) => submitAttempted && missingKeys.includes(key);
 
     const handleRegister = async () => {
@@ -366,7 +385,7 @@ const AddNewDriver = () => {
                 },
             });
             invalidateDriversListCache();
-            navigate('/portal/users/drivers');
+            navigate(driversListPath);
         } catch (e) {
             const msg = e?.message || 'Could not register driver.';
             setSubmitError(msg);
@@ -523,6 +542,9 @@ const AddNewDriver = () => {
                 {/* ── Document Uploads ── */}
                 <div className="rounded-xl border border-gray-100 bg-gray-50/40 p-4 sm:p-5 lg:p-6">
                     <SectionHeading title="Document Uploads" />
+                    <p className="text-xs text-gray-500 mb-5 -mt-3">
+                        All documents are optional. If you upload a document, its expiry date is required.
+                    </p>
                     <div className="space-y-6">
 
                         {/* Passport (optional — document required if number provided) */}
@@ -549,79 +571,78 @@ const AddNewDriver = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                             <UploadBox
                                 label="Driving License (Front)"
-                                required
                                 file={files.driving_license_front}
                                 onFileChange={setFile('driving_license_front')}
-                                showError={showMissing('driving_license_front')}
                             />
                             <UploadBox
                                 label="Driving License (Back)"
-                                required
                                 file={files.driving_license_back}
                                 onFileChange={setFile('driving_license_back')}
-                                showError={showMissing('driving_license_back')}
                             />
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-2">
                             <FormField
                                 label="License Number"
-                                required
                                 placeholder="License Number"
                                 value={form.licenseNo}
                                 onChange={set('licenseNo')}
-                                showError={showMissing('licenseNo')}
                             />
-                            <ExpiryDateField value={form.licenseExpiry} onChange={setExpiry('licenseExpiry')} showError={showMissing('licenseExpiry')} />
+                            <ExpiryDateField
+                                value={form.licenseExpiry}
+                                onChange={setExpiry('licenseExpiry')}
+                                required={hasLicenseDocs}
+                                showError={showMissing('licenseExpiry')}
+                            />
                         </div>
 
                         {/* Taxi Badge */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                             <UploadBox
                                 label="Taxi Badge (Front)"
-                                required
                                 file={files.taxi_badge_front}
                                 onFileChange={setFile('taxi_badge_front')}
-                                showError={showMissing('taxi_badge_front')}
                             />
                             <UploadBox
                                 label="Taxi Badge (Back)"
-                                required
                                 file={files.taxi_badge_back}
                                 onFileChange={setFile('taxi_badge_back')}
-                                showError={showMissing('taxi_badge_back')}
                             />
                         </div>
-                        <ExpiryDateField value={form.taxiBadgeExpiry} onChange={setExpiry('taxiBadgeExpiry')} showError={showMissing('taxiBadgeExpiry')} />
+                        <ExpiryDateField
+                            value={form.taxiBadgeExpiry}
+                            onChange={setExpiry('taxiBadgeExpiry')}
+                            required={hasTaxiBadgeDocs}
+                            showError={showMissing('taxiBadgeExpiry')}
+                        />
 
                         {/* DBS Certificate */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                             <UploadBox
                                 label="DBS Certificate (Front)"
-                                required
                                 file={files.dbs_certificate_front}
                                 onFileChange={setFile('dbs_certificate_front')}
-                                showError={showMissing('dbs_certificate_front')}
                             />
                             <UploadBox
                                 label="DBS Certificate (Back)"
-                                required
                                 file={files.dbs_certificate_back}
                                 onFileChange={setFile('dbs_certificate_back')}
-                                showError={showMissing('dbs_certificate_back')}
                             />
                         </div>
-                        <ExpiryDateField value={form.dbsExpiry} onChange={setExpiry('dbsExpiry')} showError={showMissing('dbsExpiry')} />
+                        <ExpiryDateField
+                            value={form.dbsExpiry}
+                            onChange={setExpiry('dbsExpiry')}
+                            required={hasDbsDocs}
+                            showError={showMissing('dbsExpiry')}
+                        />
 
                         {/* DBS Update ID + Derby City Safeguarding */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                             <FormField
                                 label="DBS Service Update ID Number"
-                                required
                                 placeholder="Enter DBS service update ID"
                                 value={form.dbsUpdateId}
                                 onChange={set('dbsUpdateId')}
-                                showError={showMissing('dbsUpdateId')}
                             />
                             <UploadBox
                                 label="Derby City Safeguarding Certificate"
@@ -630,7 +651,12 @@ const AddNewDriver = () => {
                                 onFileChange={setFile('safeguarding_certificate')}
                             />
                         </div>
-                        <ExpiryDateField value={form.safeguardingExpiry} onChange={setExpiry('safeguardingExpiry')} />
+                        <ExpiryDateField
+                            value={form.safeguardingExpiry}
+                            onChange={setExpiry('safeguardingExpiry')}
+                            required={hasSafeguardingDoc}
+                            showError={showMissing('safeguardingExpiry')}
+                        />
 
                     </div>
                 </div>
@@ -680,7 +706,7 @@ const AddNewDriver = () => {
                 <div className="flex items-center justify-between">
                     <button
                         type="button"
-                        onClick={() => navigate('/portal/users/drivers')}
+                        onClick={() => navigate(driversListPath)}
                         className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-0"
                         disabled={currentStep === 1}
                     >

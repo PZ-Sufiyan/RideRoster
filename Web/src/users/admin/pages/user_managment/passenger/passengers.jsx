@@ -8,8 +8,6 @@ import {
     MdChevronLeft,
     MdChevronRight,
     MdKeyboardArrowDown,
-    MdCheckBoxOutlineBlank,
-    MdCheckBox,
     MdAccessible,
 } from 'react-icons/md';
 import { updatePassenger } from '../../../../../services/passengerService';
@@ -75,14 +73,19 @@ const Dropdown = ({ label, options, value, dropdownKey, openKey, setOpenKey, onC
 };
 
 /* ── Component ── */
-const PassengersPage = () => {
+const PassengersPage = ({
+    basePath = '/portal',
+    canViewUsers = true,
+    canAddUsers = true,
+    canManageUsers = true,
+}) => {
     const navigate = useNavigate();
+    const passengersListPath = `${basePath}/users/passengers`;
 
     const { passengers, loading: isLoading, error: loadError, setPassengers } = usePassengersList();
     const [search,           setSearch]           = useState('');
     const [wcFilter,         setWcFilter]         = useState('All');
     const [statusFilter,     setStatusFilter]     = useState('All');
-    const [selectedRows,     setSelectedRows]     = useState([]);
     const [openMenu,         setOpenMenu]         = useState(null);
     const [rowsPerPage,      setRowsPerPage]      = useState(10);
     const [currentPage,      setCurrentPage]      = useState(1);
@@ -150,39 +153,23 @@ const PassengersPage = () => {
     const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
     const paginated  = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
-    /* ── Selection ── */
-    const toggleRow = (id) =>
-        setSelectedRows((prev) =>
-            prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id]
-        );
-
-    const toggleAll = () => {
-        const ids = paginated.map((p) => p.id);
-        const allSel = ids.every((id) => selectedRows.includes(id));
-        setSelectedRows((prev) =>
-            allSel ? prev.filter((id) => !ids.includes(id)) : [...new Set([...prev, ...ids])]
-        );
-    };
-
-    const allSel      = paginated.length > 0 && paginated.every((p) => selectedRows.includes(p.id));
     const shimmerRows = Array.from({ length: 6 });
 
     const handlePageChange = (page) => {
         if (page < 1 || page > totalPages) return;
         setCurrentPage(page);
-        setSelectedRows([]);
         setOpenMenu(null);
     };
 
     const handleRowsPerPageChange = (n) => {
         setRowsPerPage(n);
         setCurrentPage(1);
-        setSelectedRows([]);
         setOpenDropdownKey(null);
     };
 
     /* ── Status action ── */
     const handlePassengerStatusAction = (action, passengerId) => {
+        if (!canManageUsers) return;
         const nextDb = actionToPassengerDbStatus(action);
         if (!nextDb) return;
         setStatusUpdateError('');
@@ -208,7 +195,6 @@ const PassengersPage = () => {
         setWcFilter('All');
         setStatusFilter('All');
         setCurrentPage(1);
-        setSelectedRows([]);
         setOpenDropdownKey(null);
     };
 
@@ -223,6 +209,14 @@ const PassengersPage = () => {
         onChange,
     });
 
+    if (!canViewUsers) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to view users.
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-5" data-dropdown-root>
 
@@ -232,13 +226,15 @@ const PassengersPage = () => {
                     <h1 className="text-[22px] font-bold text-gray-900">Passengers</h1>
                     <p className="text-[13px] text-gray-400 mt-0.5">Manage registered passengers</p>
                 </div>
-                <button
-                    onClick={() => navigate('/portal/users/passengers/add')}
-                    className="flex items-center gap-2 px-4 py-2 bg-[#004D6D] text-white rounded-lg text-[13px] font-semibold hover:bg-[#003c55] transition-all shadow-sm"
-                >
-                    <MdAdd size={18} />
-                    Add Passenger
-                </button>
+                {canAddUsers ? (
+                    <button
+                        onClick={() => navigate(`${passengersListPath}/add`)}
+                        className="flex items-center gap-2 px-4 py-2 bg-[#004D6D] text-white rounded-lg text-[13px] font-semibold hover:bg-[#003c55] transition-all shadow-sm"
+                    >
+                        <MdAdd size={18} />
+                        Add Passenger
+                    </button>
+                ) : null}
             </div>
 
             {/* ── Filter Bar ── */}
@@ -265,43 +261,6 @@ const PassengersPage = () => {
                 </button>
             </div>
 
-            {/* ── Bulk Action Bar ── */}
-            {selectedRows.length > 0 && (
-                <div className="flex items-center justify-between bg-blue-50/60 border border-blue-100 px-4 py-2.5 rounded-xl">
-                    <div className="flex items-center gap-3">
-                        <div className="cursor-pointer" onClick={toggleAll}>
-                            {allSel
-                                ? <MdCheckBox className="text-[#004D6D] w-5 h-5" />
-                                : <MdCheckBoxOutlineBlank className="text-gray-400 w-5 h-5" />}
-                        </div>
-                        <span className="text-[13px] font-medium text-gray-700">
-                            {selectedRows.length} selected
-                        </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <button
-                            onClick={() => navigate('/portal/users/passengers/assign')}
-                            className="px-4 py-1.5 border border-[#004D6D] text-[#004D6D] rounded-lg text-[12px] font-semibold hover:bg-[#004D6D] hover:text-white transition-all"
-                        >
-                            Bulk Assign Route
-                        </button>
-                        <button
-                            onClick={() => {
-                                setPassengers((prev) =>
-                                    prev.map((p) =>
-                                        selectedRows.includes(p.id) ? { ...p, statusDb: 'inactive' } : p
-                                    )
-                                );
-                                setSelectedRows([]);
-                            }}
-                            className="px-4 py-1.5 border border-red-500 text-red-500 rounded-lg text-[12px] font-semibold hover:bg-red-500 hover:text-white transition-all"
-                        >
-                            Bulk Deactivate
-                        </button>
-                    </div>
-                </div>
-            )}
-
             {/* ── Table ── */}
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-visible">
                 {statusUpdateError && (
@@ -313,13 +272,6 @@ const PassengersPage = () => {
                     <table className="w-full text-left text-[13px] table-fixed">
                         <thead className="border-b border-gray-100">
                             <tr>
-                                <th className="px-4 py-3.5 w-10">
-                                    <div className="cursor-pointer" onClick={toggleAll}>
-                                        {allSel
-                                            ? <MdCheckBox className="text-[#004D6D] w-5 h-5" />
-                                            : <MdCheckBoxOutlineBlank className="text-gray-300 w-5 h-5" />}
-                                    </div>
-                                </th>
                                 <th className="px-4 py-3.5 text-[11px] font-semibold text-gray-500 uppercase tracking-wider w-[16%]">Passenger Name</th>
                                 <th className="px-4 py-3.5 text-[11px] font-semibold text-gray-500 uppercase tracking-wider w-[12%]">Contact</th>
                                 <th className="px-4 py-3.5 text-[11px] font-semibold text-gray-500 uppercase tracking-wider w-[16%]">Pickup</th>
@@ -333,7 +285,6 @@ const PassengersPage = () => {
                         <tbody className="divide-y divide-gray-50" aria-busy={isLoading}>
                             {isLoading ? shimmerRows.map((_, i) => (
                                 <tr key={`passenger-skeleton-${i}`}>
-                                    <td className="px-4 py-4"><ShimmerBlock className="w-5 h-5 rounded" rounded="rounded" /></td>
                                     <td className="px-4 py-4">
                                         <div className="flex items-center gap-3">
                                             <ShimmerBlock className="w-8 h-8 shrink-0" rounded="rounded-full" />
@@ -351,20 +302,11 @@ const PassengersPage = () => {
                             )) : paginated.length > 0 ? paginated.map((p) => (
                                 <tr key={p.id} className="hover:bg-gray-50/50 transition-colors">
 
-                                    {/* Checkbox */}
-                                    <td className="px-4 py-4">
-                                        <div className="cursor-pointer" onClick={() => toggleRow(p.id)}>
-                                            {selectedRows.includes(p.id)
-                                                ? <MdCheckBox className="text-[#004D6D] w-5 h-5" />
-                                                : <MdCheckBoxOutlineBlank className="text-gray-300 w-5 h-5" />}
-                                        </div>
-                                    </td>
-
                                     {/* Name */}
                                     <td className="px-4 py-4 max-w-0">
                                         <div
                                             className="flex items-center gap-3 cursor-pointer group min-w-0"
-                                            onClick={() => navigate(`/portal/users/passengers/${p.id}`)}
+                                            onClick={() => navigate(`${passengersListPath}/${p.id}`)}
                                         >
                                             <img src={p.avatar} alt={p.name}
                                                 className="w-8 h-8 rounded-full object-cover border border-gray-100 shrink-0" />
@@ -416,7 +358,7 @@ const PassengersPage = () => {
                                                 data-passenger-action-trigger
                                                 onClick={(e) => {
                                                     e.stopPropagation();
-                                                    if (isSavingStatus) return;
+                                                    if (isSavingStatus || !canManageUsers) return;
                                                     if (openMenu?.passengerId === p.id) { setOpenMenu(null); return; }
                                                     const rect  = e.currentTarget.getBoundingClientRect();
                                                     const width = 144;
@@ -428,7 +370,8 @@ const PassengersPage = () => {
                                                         left: Math.max(8, rect.right - width),
                                                     });
                                                 }}
-                                                className={`p-1.5 rounded-lg text-gray-500 transition-colors ${isSavingStatus ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100'}`}
+                                                disabled={isSavingStatus || !canManageUsers}
+                                                className={`p-1.5 rounded-lg text-gray-500 transition-colors ${isSavingStatus || !canManageUsers ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100'}`}
                                             >
                                                 <MdMoreVert size={18} />
                                             </button>
@@ -437,7 +380,7 @@ const PassengersPage = () => {
                                 </tr>
                             )) : (
                                 <tr>
-                                    <td colSpan="9" className="px-6 py-16 text-center text-gray-400 text-sm">
+                                    <td colSpan="8" className="px-6 py-16 text-center text-gray-400 text-sm">
                                         {loadError || 'No passengers found.'}
                                     </td>
                                 </tr>
@@ -489,7 +432,7 @@ const PassengersPage = () => {
             </div>
 
             {/* ── Action portal menu ── */}
-            {openMenu && passengerMenuActions.length > 0 && createPortal(
+            {canManageUsers && openMenu && passengerMenuActions.length > 0 && createPortal(
                 <div
                     ref={menuRef}
                     className="fixed z-[100] w-36 bg-white border border-gray-100 rounded-lg shadow-lg py-0.5"

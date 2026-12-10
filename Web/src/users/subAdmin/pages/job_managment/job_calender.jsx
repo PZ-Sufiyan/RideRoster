@@ -1,15 +1,13 @@
-import JobCalendarView from '../../../../components/JobCalendarView';
+import JobCalendar from '../../../admin/pages/job_managment/job_calender';
 import { useSubAdminPermissions } from '../../../../context/subAdminPermissionsContext';
 
-const JobCalendar = () => {
+export default function SubAdminJobCalendar() {
     const { can } = useSubAdminPermissions();
 
     return (
-        <JobCalendarView
-            createJobPath="/team/jobs/add-job"
-            showCreateJob={can('create_jobs')}
+        <JobCalendar
+            basePath="/team"
+            canCreateJobs={can('create_jobs')}
         />
     );
-};
-
-export default JobCalendar;
+}

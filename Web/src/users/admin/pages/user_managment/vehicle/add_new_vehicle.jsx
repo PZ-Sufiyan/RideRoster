@@ -135,9 +135,18 @@ const UploadBox = ({ label, required, hint, file, onFileChange, accept = 'applic
     );
 };
 
-const ExpiryDateField = ({ value, onChange, className = '', showError = false, errorText = 'Expiry date is required.' }) => (
+const ExpiryDateField = ({
+    value,
+    onChange,
+    className = '',
+    required = false,
+    showError = false,
+    errorText = 'Expiry date is required when this document is uploaded.',
+}) => (
     <div className={`flex flex-col gap-2 ${className}`}>
-        <span className="text-xs font-semibold text-gray-700">Expiry date</span>
+        <span className="text-xs font-semibold text-gray-700">
+            Expiry date{required && <span className="text-red-500 ml-0.5">*</span>}
+        </span>
         <input
             type="date"
             value={value || ''}
@@ -226,9 +235,6 @@ const AddNewVehicle = ({ basePath = '/portal' }) => {
     const validateRequired = () => {
         setSubmitAttempted(true);
         const missingFields = [];
-        if (!form.motExpiry) missingFields.push('motExpiry');
-        if (!form.taxiPlateExpiry) missingFields.push('taxiPlateExpiry');
-        if (!form.insuranceExpiry) missingFields.push('insuranceExpiry');
         if (!form.taxiLicensePlate?.trim()) missingFields.push('taxiLicensePlate');
         if (!form.registrationNumber?.trim()) missingFields.push('registrationNumber');
         if (!form.make?.trim()) missingFields.push('make');
@@ -237,19 +243,23 @@ const AddNewVehicle = ({ basePath = '/portal' }) => {
         if (!form.yearOfFirstRegistration) missingFields.push('yearOfFirstRegistration');
         if (!form.licensingType?.trim()) missingFields.push('licensingType');
         if (!form.bodyStyle?.trim()) missingFields.push('bodyStyle');
-        if (!files.v5_front) missingFields.push('v5_front');
-        if (!files.v5_inside) missingFields.push('v5_inside');
-        if (!files.mot_certificate) missingFields.push('mot_certificate');
-        if (!files.taxi_license_plate) missingFields.push('taxi_license_plate');
-        if (!files.insurance_certificate) missingFields.push('insurance_certificate');
-        if (!files.vehicle_photo) missingFields.push('vehicle_photo');
+
+        // Documents optional — expiry required when that document is uploaded
+        if (files.mot_certificate && !form.motExpiry) missingFields.push('motExpiry');
+        if (files.taxi_license_plate && !form.taxiPlateExpiry) missingFields.push('taxiPlateExpiry');
+        if (files.insurance_certificate && !form.insuranceExpiry) missingFields.push('insuranceExpiry');
+
         setMissingKeys(missingFields);
         if (missingFields.length) {
-            pushToast('warning', 'Please fill in all required fields and documents before registering the vehicle.');
+            pushToast('warning', 'Please fill in all required vehicle details. Expiry dates are required for any uploaded documents.');
             return false;
         }
         return true;
     };
+
+    const hasMotDoc = !!files.mot_certificate;
+    const hasTaxiPlateDoc = !!files.taxi_license_plate;
+    const hasInsuranceDoc = !!files.insurance_certificate;
 
     const handleRegister = async () => {
         setSubmitError('');
@@ -305,10 +315,13 @@ const AddNewVehicle = ({ basePath = '/portal' }) => {
             <div className="bg-white border border-gray-100 rounded-2xl p-5 sm:p-7 lg:p-8 shadow-[0_2px_10px_-4px_rgba(6,81,237,0.07)] space-y-10 my-5">
                 <div className="rounded-xl border border-gray-100 bg-gray-50/40 p-4 sm:p-5 lg:p-6">
                     <SectionHeading title="Vehicle Information" />
+                    <p className="text-xs text-gray-500 mb-5 -mt-3">
+                        Vehicle details are required. Documents are optional — if you upload a document with an expiry, that date is required.
+                    </p>
                     <div className="space-y-6">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                            <UploadBox label="V5 Document (Front)" required file={files.v5_front} onFileChange={setFile('v5_front')} showError={showMissing('v5_front')} />
-                            <UploadBox label="V5 Document (Inside)" required file={files.v5_inside} onFileChange={setFile('v5_inside')} showError={showMissing('v5_inside')} />
+                            <UploadBox label="V5 Document (Front)" file={files.v5_front} onFileChange={setFile('v5_front')} />
+                            <UploadBox label="V5 Document (Inside)" file={files.v5_inside} onFileChange={setFile('v5_inside')} />
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                             <FormField label="Registration Number (Plate)" required placeholder="e.g. ABC 1234" value={form.registrationNumber} onChange={set('registrationNumber')} showError={showMissing('registrationNumber')} />
@@ -362,19 +375,37 @@ const AddNewVehicle = ({ basePath = '/portal' }) => {
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                             <div>
-                                <UploadBox label="MOT Certificate" required file={files.mot_certificate} onFileChange={setFile('mot_certificate')} showError={showMissing('mot_certificate')} />
-                                <ExpiryDateField className="mt-2" value={form.motExpiry} onChange={setExpiry('motExpiry')} showError={showMissing('motExpiry')} />
+                                <UploadBox label="MOT Certificate" file={files.mot_certificate} onFileChange={setFile('mot_certificate')} />
+                                <ExpiryDateField
+                                    className="mt-2"
+                                    value={form.motExpiry}
+                                    onChange={setExpiry('motExpiry')}
+                                    required={hasMotDoc}
+                                    showError={showMissing('motExpiry')}
+                                />
                             </div>
                             <div>
-                                <UploadBox label="Taxi License Plate" required file={files.taxi_license_plate} onFileChange={setFile('taxi_license_plate')} showError={showMissing('taxi_license_plate')} />
-                                <ExpiryDateField className="mt-2" value={form.taxiPlateExpiry} onChange={setExpiry('taxiPlateExpiry')} showError={showMissing('taxiPlateExpiry')} />
+                                <UploadBox label="Taxi License Plate" file={files.taxi_license_plate} onFileChange={setFile('taxi_license_plate')} />
+                                <ExpiryDateField
+                                    className="mt-2"
+                                    value={form.taxiPlateExpiry}
+                                    onChange={setExpiry('taxiPlateExpiry')}
+                                    required={hasTaxiPlateDoc}
+                                    showError={showMissing('taxiPlateExpiry')}
+                                />
                             </div>
                             <div>
-                                <UploadBox label="Insurance Certificate" required file={files.insurance_certificate} onFileChange={setFile('insurance_certificate')} showError={showMissing('insurance_certificate')} />
-                                <ExpiryDateField className="mt-2" value={form.insuranceExpiry} onChange={setExpiry('insuranceExpiry')} showError={showMissing('insuranceExpiry')} />
+                                <UploadBox label="Insurance Certificate" file={files.insurance_certificate} onFileChange={setFile('insurance_certificate')} />
+                                <ExpiryDateField
+                                    className="mt-2"
+                                    value={form.insuranceExpiry}
+                                    onChange={setExpiry('insuranceExpiry')}
+                                    required={hasInsuranceDoc}
+                                    showError={showMissing('insuranceExpiry')}
+                                />
                             </div>
                         </div>
-                        <UploadBox label="Vehicle Photo" required file={files.vehicle_photo} onFileChange={setFile('vehicle_photo')} accept="image/jpeg,image/png" showError={showMissing('vehicle_photo')} />
+                        <UploadBox label="Vehicle Photo" file={files.vehicle_photo} onFileChange={setFile('vehicle_photo')} accept="image/jpeg,image/png" />
                         {form.seatingCapacity && (
                             <div className="flex flex-col gap-2">
                                 <label className="text-xs font-semibold text-gray-700">Seating Capacity</label>

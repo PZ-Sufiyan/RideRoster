@@ -16,11 +16,14 @@ import {
     clearJobDraft,
     createJobFromDraft,
 } from '../../../services/jobService';
+import { useJobsNav } from '../../../context/jobsNavContext';
 
 const todayIsoDate = () => new Date().toISOString().slice(0, 10);
 
 const Step3Job = ({ setToasts }) => {
     const navigate = useNavigate();
+    const { basePath } = useJobsNav();
+    const jobsBase = `${basePath}/jobs`;
 
     const initial = (() => {
         const d = loadJobDraft();
@@ -125,7 +128,7 @@ const Step3Job = ({ setToasts }) => {
             await createJobFromDraft(companyId, merged);
             clearJobDraft();
             pushToast('success', 'Job created. Passenger schedules have been generated automatically.');
-            navigate('/portal/jobs');
+            navigate(jobsBase);
         } catch (e) {
             pushToast('error', e?.message || 'Could not create job.');
         } finally {
@@ -366,7 +369,7 @@ const Step3Job = ({ setToasts }) => {
             <div className="fixed bottom-0 left-0 right-0 lg:left-64 bg-white border-t border-gray-100 px-6 py-4 flex items-center justify-between z-20 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
                 <button
                     type="button"
-                    onClick={() => navigate('/portal/jobs/add-job?step=2')}
+                    onClick={() => navigate(`${jobsBase}/add-job?step=2`)}
                     disabled={submitting}
                     className="text-[14px] font-bold text-gray-500 hover:text-gray-900 transition-colors disabled:opacity-50"
                 >

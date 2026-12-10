@@ -70,9 +70,7 @@ const paCrumbLabel = (segment) => {
 
 const passengerCrumbLabel = (segment) => {
     const action = decodeURIComponent(segment || '').trim().toLowerCase();
-    if (action === 'assign') return 'Job Assignment';
-    if (action === 'review') return 'Assignment Review';
-    if (action === 'success') return 'Assignment Confirmed';
+    if (action === 'add') return 'Add Passenger';
     return 'Passenger Detail';
 };
 
@@ -192,24 +190,6 @@ const ROUTE_CRUMB_MAP = [
             { label: 'User Management' },
             { label: 'Subadmins', to: '/portal/users/subadmins' },
             { label: action === 'add' ? 'Add Sub-Admin' : 'Sub-Admin Profile' },
-        ],
-    },
-    {
-        match: /^\/portal\/users\/passengers\/assign\/review$/,
-        crumbs: () => [
-            { label: 'User Management' },
-            { label: 'Passengers', to: '/portal/users/passengers' },
-            { label: 'Job Assignment', to: '/portal/users/passengers/assign' },
-            { label: 'Assignment Review' },
-        ],
-    },
-    {
-        match: /^\/portal\/users\/passengers\/assign\/success$/,
-        crumbs: () => [
-            { label: 'User Management' },
-            { label: 'Passengers', to: '/portal/users/passengers' },
-            { label: 'Job Assignment', to: '/portal/users/passengers/assign' },
-            { label: 'Assignment Confirmed' },
         ],
     },
     {
@@ -336,24 +316,6 @@ const ROUTE_CRUMB_MAP = [
             { label: 'User Management' },
             { label: 'PA', to: '/team/users/pa' },
             { label: paCrumbLabel(action) },
-        ],
-    },
-    {
-        match: /^\/team\/users\/passengers\/assign\/review$/,
-        crumbs: () => [
-            { label: 'User Management' },
-            { label: 'Passengers', to: '/team/users/passengers' },
-            { label: 'Job Assignment', to: '/team/users/passengers/assign' },
-            { label: 'Assignment Review' },
-        ],
-    },
-    {
-        match: /^\/team\/users\/passengers\/assign\/success$/,
-        crumbs: () => [
-            { label: 'User Management' },
-            { label: 'Passengers', to: '/team/users/passengers' },
-            { label: 'Job Assignment', to: '/team/users/passengers/assign' },
-            { label: 'Assignment Confirmed' },
         ],
     },
     {

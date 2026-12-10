@@ -98,6 +98,29 @@ export async function updateDriverWithRecords({
     throw new Error('Passport document is required when a passport number is provided.')
   }
 
+  const hasDoc = (key) => !!(driverFiles[key] || existingDriverDocs[key]?.file_url)
+  if (
+    (hasDoc('driving_license_front') || hasDoc('driving_license_back')) &&
+    !toDateOrNull(expiry.license)
+  ) {
+    throw new Error('License expiry date is required when a driving license document is on file.')
+  }
+  if (
+    (hasDoc('taxi_badge_front') || hasDoc('taxi_badge_back')) &&
+    !toDateOrNull(expiry.taxiBadge)
+  ) {
+    throw new Error('Taxi badge expiry date is required when a taxi badge document is on file.')
+  }
+  if (
+    (hasDoc('dbs_certificate_front') || hasDoc('dbs_certificate_back')) &&
+    !toDateOrNull(expiry.dbs)
+  ) {
+    throw new Error('DBS expiry date is required when a DBS certificate is on file.')
+  }
+  if (hasDoc('safeguarding_certificate') && !toDateOrNull(expiry.safeguarding)) {
+    throw new Error('Safeguarding expiry date is required when a safeguarding certificate is on file.')
+  }
+
   const uploadedForRollback = []
 
   const pushUpload = (meta) => {

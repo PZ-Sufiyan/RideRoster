@@ -216,7 +216,7 @@ const LocationCard = ({
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
-const AddNewPassenger = () => {
+const AddNewPassenger = ({ basePath = '/portal', canAddUsers = true }) => {
     const navigate = useNavigate();
 
     // ── Form state ──────────────────────────────────────────────────────────
@@ -390,7 +390,7 @@ const AddNewPassenger = () => {
             });
 
             pushToast('success', 'Passenger registered successfully.');
-            if (navigateAfterSave) { navigate('/portal/users/passengers'); return; }
+            if (navigateAfterSave) { navigate(`${basePath}/users/passengers`); return; }
             clearForm();
         } catch (err) {
             pushToast('error', err?.message || 'Could not register passenger.');
@@ -408,6 +408,14 @@ const AddNewPassenger = () => {
         }`;
 
     // ── Render ────────────────────────────────────────────────────────────
+    if (!canAddUsers) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to add users.
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-5 pb-20">
             <ToastStack toasts={toasts} onClose={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))} />
@@ -806,7 +814,7 @@ const AddNewPassenger = () => {
                     </span>
                 </div>
                 <div className="flex items-center gap-3">
-                    <button onClick={() => navigate('/portal/users/passengers')}
+                    <button onClick={() => navigate(`${basePath}/users/passengers`)}
                         className="px-5 py-2 text-[13px] font-semibold text-gray-700 hover:bg-gray-50 transition-all rounded-lg">
                         Cancel
                     </button>

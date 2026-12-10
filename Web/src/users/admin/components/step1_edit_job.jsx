@@ -2,10 +2,13 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { MdKeyboardArrowDown, MdAdd, MdRemove, MdGpsFixed, MdTrendingFlat } from 'react-icons/md';
 import { useEditJob } from '../../../context/editJobContext';
+import { useJobsNav } from '../../../context/jobsNavContext';
 
 const Step1EditJob = ({ setToasts }) => {
     const navigate = useNavigate();
     const { id } = useParams();
+    const { basePath } = useJobsNav();
+    const jobsBase = `${basePath}/jobs`;
     const { bundle, step1Draft, setStep1Draft } = useEditJob();
 
     const [submitAttempted, setSubmitAttempted] = useState(false);
@@ -32,7 +35,7 @@ const Step1EditJob = ({ setToasts }) => {
             ]);
             return;
         }
-        navigate(`/portal/jobs/${id}/edit?step=2`);
+        navigate(`${jobsBase}/${id}/edit?step=2`);
     };
 
     const fieldClass = (invalid) =>
@@ -185,7 +188,7 @@ const Step1EditJob = ({ setToasts }) => {
             <div className="fixed bottom-0 left-0 right-0 lg:left-64 bg-white border-t border-gray-100 px-6 py-4 flex items-center justify-between z-20 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
                 <button
                     type="button"
-                    onClick={() => navigate(`/portal/jobs/${id}`)}
+                    onClick={() => navigate(`${jobsBase}/${id}`)}
                     className="text-[14px] font-bold text-gray-500 hover:text-gray-900 transition-colors"
                 >
                     Cancel

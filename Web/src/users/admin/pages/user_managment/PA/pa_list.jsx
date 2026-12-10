@@ -7,8 +7,6 @@ import {
     MdMoreVert,
     MdChevronLeft,
     MdChevronRight,
-    MdCheckBoxOutlineBlank,
-    MdCheckBox,
     MdKeyboardArrowDown,
 } from 'react-icons/md';
 import {
@@ -75,17 +73,21 @@ function actionToDbStatus(action) {
 }
 
 // ─── Component ────────────────────────────────────────────────
-const PAListPage = () => {
+const PAListPage = ({
+    basePath = '/portal',
+    canViewUsers = true,
+    canAddUsers = true,
+    canManageUsers = true,
+}) => {
     const navigate = useNavigate();
+    const paListPath = `${basePath}/users/pa`;
     const { pas, loading: isLoading, error: loadError, reload, setPas } = usePAList();
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('All Statuses');
     const [fleetFilter, setFleetFilter] = useState('All');
-    const [selectedRows, setSelectedRows] = useState([]);
     const [openMenu, setOpenMenu] = useState(null);
     const [isStatusOpen, setIsStatusOpen] = useState(false);
     const [isFleetOpen, setIsFleetOpen] = useState(false);
-    const [isBulkOpen, setIsBulkOpen] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const [statusUpdateError, setStatusUpdateError] = useState('');
     const [isSavingStatus, setIsSavingStatus] = useState(false);
@@ -93,7 +95,6 @@ const PAListPage = () => {
     const menuRef = useRef(null);
     const statusRef = useRef(null);
     const fleetRef = useRef(null);
-    const bulkRef = useRef(null);
 
     const statuses = ['All', 'Pending', 'Approved', 'Rejected', 'Suspended', 'Deleted'];
     const fleetOptions = ['All', 'Company', 'Private'];
@@ -107,7 +108,6 @@ const PAListPage = () => {
             setOpenMenu(null);
             if (statusRef.current && !statusRef.current.contains(e.target)) setIsStatusOpen(false);
             if (fleetRef.current && !fleetRef.current.contains(e.target)) setIsFleetOpen(false);
-            if (bulkRef.current && !bulkRef.current.contains(e.target)) setIsBulkOpen(false);
         };
         document.addEventListener('mousedown', handler);
         return () => document.removeEventListener('mousedown', handler);
@@ -152,6 +152,7 @@ const PAListPage = () => {
     }, [currentPage, totalPages]);
 
     const handleAction = async (action, paId) => {
+        if (!canManageUsers) return;
         const nextDb = actionToDbStatus(action);
         if (!nextDb) return;
         setStatusUpdateError('');
@@ -168,61 +169,13 @@ const PAListPage = () => {
         }
     };
 
-    const handleBulkAction = async (action) => {
-        const nextDb = actionToDbStatus(action);
-        if (!nextDb || selectedRows.length === 0) {
-            setIsBulkOpen(false);
-            return;
-        }
-        setStatusUpdateError('');
-        setIsSavingStatus(true);
-        try {
-            await Promise.all(
-                selectedRows
-                    .filter((id) => {
-                        const row = pas.find((p) => p.id === id);
-                        return paStatusLabel(row?.statusDb) !== 'Deleted';
-                    })
-                    .map((id) => updatePassengerAssistant(id, { status: nextDb }))
-            );
-            const ids = selectedRows.filter((id) => {
-                const row = pas.find((p) => p.id === id);
-                return paStatusLabel(row?.statusDb) !== 'Deleted';
-            });
-            setPas((prev) =>
-                prev.map((p) => (ids.includes(p.id) ? { ...p, statusDb: nextDb } : p))
-            );
-            setSelectedRows([]);
-            setIsBulkOpen(false);
-        } catch (err) {
-            console.error('Failed bulk PA status update:', err);
-            setStatusUpdateError(err?.message || 'Failed to update status.');
-        } finally {
-            setIsSavingStatus(false);
-        }
-    };
-
     const menuPa = openMenu ? pas.find((p) => p.id === openMenu.paId) : null;
     const paMenuActions = menuPa && paStatusLabel(menuPa.statusDb) !== 'Deleted' ? PA_MENU_ACTIONS : [];
     const shimmerRows = Array.from({ length: ITEMS_PER_PAGE });
 
-    const toggleRow = (id) => setSelectedRows((prev) =>
-        prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id]
-    );
-    const toggleAll = () => {
-        const pageIds = paginated.map((p) => p.id);
-        const allSelected = pageIds.every((id) => selectedRows.includes(id));
-        setSelectedRows((prev) =>
-            allSelected ? prev.filter((id) => !pageIds.includes(id)) : [...new Set([...prev, ...pageIds])]
-        );
-    };
-    const allPageSelected = paginated.length > 0 && paginated.every((p) => selectedRows.includes(p.id));
-
     const handlePage = (page) => {
         if (page >= 1 && page <= totalPages) {
             setCurrentPage(page);
-            setSelectedRows([]);
-            setIsBulkOpen(false);
         }
     };
 
@@ -238,6 +191,14 @@ const PAListPage = () => {
     const startItem = filtered.length === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
     const endItem = Math.min(currentPage * ITEMS_PER_PAGE, filtered.length);
 
+    if (!canViewUsers) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to view users.
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-5">
             {/* ── Page Header ── */}
@@ -246,13 +207,15 @@ const PAListPage = () => {
                     <h1 className="text-2xl font-bold text-gray-900">Passenger Assistants</h1>
                     <p className="text-sm text-gray-500 mt-1">Manage all passenger assistants in your company.</p>
                 </div>
-                <button
-                    onClick={() => navigate('/portal/users/pa/add')}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-[#005580] text-white rounded-lg text-sm font-medium hover:bg-sky-900 transition-colors shadow-sm shrink-0"
-                >
-                    <MdAdd size={18} />
-                    Add New PA
-                </button>
+                {canAddUsers ? (
+                    <button
+                        onClick={() => navigate(`${paListPath}/add`)}
+                        className="flex items-center gap-2 px-4 py-2.5 bg-[#005580] text-white rounded-lg text-sm font-medium hover:bg-sky-900 transition-colors shadow-sm shrink-0"
+                    >
+                        <MdAdd size={18} />
+                        Add New PA
+                    </button>
+                ) : null}
             </div>
 
             {/* ── Card ── */}
@@ -329,47 +292,6 @@ const PAListPage = () => {
                             )}
                         </div>
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        <div className="relative" ref={bulkRef}>
-                            <button
-                                type="button"
-                                onClick={() => selectedRows.length > 0 && !isSavingStatus && setIsBulkOpen((o) => !o)}
-                                disabled={selectedRows.length === 0 || isSavingStatus}
-                                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
-                                    selectedRows.length === 0 || isSavingStatus
-                                        ? 'text-gray-400 bg-gray-50 cursor-not-allowed'
-                                        : 'text-gray-700 bg-white border border-gray-200 hover:bg-gray-50'
-                                }`}
-                            >
-                                Bulk Actions
-                                <MdKeyboardArrowDown size={16} className="text-gray-400" />
-                            </button>
-                            {isBulkOpen && (
-                                <div className="absolute right-0 top-full mt-1 w-40 bg-white border border-gray-100 rounded-lg shadow-lg z-40 py-1">
-                                    {PA_MENU_ACTIONS.map((action) => (
-                                        <button
-                                            key={action}
-                                            type="button"
-                                            onClick={() => handleBulkAction(action)}
-                                            disabled={isSavingStatus}
-                                            className={`block w-full text-left px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-50 ${
-                                                action === 'Approve' ? 'text-green-700 hover:bg-green-50' : ''
-                                            } ${
-                                                action === 'Reject' ? 'text-red-700 hover:bg-red-50' : ''
-                                            } ${
-                                                action === 'Suspend' ? 'text-orange-700 hover:bg-orange-50' : ''
-                                            } ${
-                                                action === 'Active' ? 'text-blue-700 hover:bg-blue-50' : ''
-                                            }`}
-                                        >
-                                            {action}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
                     </div>
                 </div>
 
@@ -378,13 +300,6 @@ const PAListPage = () => {
                     <table className="w-full text-sm text-left table-fixed">
                         <thead className="border-b border-gray-100 bg-gray-50/30">
                             <tr>
-                                <th className="px-4 py-3.5 w-10">
-                                    <div className="flex items-center cursor-pointer" onClick={toggleAll}>
-                                        {allPageSelected
-                                            ? <MdCheckBox className="text-blue-600 w-5 h-5" />
-                                            : <MdCheckBoxOutlineBlank className="text-gray-300 w-5 h-5" />}
-                                    </div>
-                                </th>
                                 <th className="px-4 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider w-[24%]">Name</th>
                                 <th className="px-4 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider w-[22%]">Contact Info</th>
                                 <th className="px-4 py-3.5 text-xs font-semibold text-gray-500 uppercase tracking-wider w-[14%]">Fleet</th>
@@ -396,9 +311,6 @@ const PAListPage = () => {
                         <tbody className="divide-y divide-gray-50" aria-busy={isLoading} aria-label={isLoading ? 'Loading passenger assistants' : undefined}>
                             {isLoading ? shimmerRows.map((_, index) => (
                                 <tr key={`pa-skeleton-${index}`}>
-                                    <td className="px-4 py-3.5">
-                                        <ShimmerBlock className="w-5 h-5 rounded" rounded="rounded" />
-                                    </td>
                                     <td className="px-4 py-3.5">
                                         <ShimmerBlock className="h-3.5 w-32 rounded-md" />
                                     </td>
@@ -432,19 +344,11 @@ const PAListPage = () => {
                                 </tr>
                             )) : paginated.length > 0 ? paginated.map((pa) => (
                                 <tr key={pa.id} className="hover:bg-gray-50/60 transition-colors">
-                                    {/* Checkbox */}
-                                    <td className="px-4 py-3.5">
-                                        <div className="flex items-center cursor-pointer" onClick={() => toggleRow(pa.id)}>
-                                            {selectedRows.includes(pa.id)
-                                                ? <MdCheckBox className="text-blue-600 w-5 h-5" />
-                                                : <MdCheckBoxOutlineBlank className="text-gray-300 w-5 h-5" />}
-                                        </div>
-                                    </td>
                                     {/* Name + PA ID */}
                                     <td className="px-4 py-3.5 max-w-0">
                                         <div
                                             className="flex items-center gap-3 cursor-pointer group min-w-0"
-                                            onClick={() => navigate(`/portal/users/pa/${pa.id}`)}
+                                            onClick={() => navigate(`${paListPath}/${pa.id}`)}
                                         >
                                             <img
                                                 src={pa.avatar}
@@ -492,7 +396,7 @@ const PAListPage = () => {
                                                 data-pa-action-trigger
                                                 onClick={(e) => {
                                                     e.stopPropagation();
-                                                    if (isSavingStatus) return;
+                                                    if (isSavingStatus || !canManageUsers) return;
                                                     if (openMenu?.paId === pa.id) {
                                                         setOpenMenu(null);
                                                         return;
@@ -510,7 +414,8 @@ const PAListPage = () => {
                                                         left: Math.max(8, rect.right - width),
                                                     });
                                                 }}
-                                                className={`p-1.5 rounded-lg text-gray-500 transition-colors ${isSavingStatus ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100'}`}
+                                                disabled={isSavingStatus || !canManageUsers}
+                                                className={`p-1.5 rounded-lg text-gray-500 transition-colors ${isSavingStatus || !canManageUsers ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100'}`}
                                             >
                                                 <MdMoreVert size={18} />
                                             </button>
@@ -520,7 +425,7 @@ const PAListPage = () => {
                                 </tr>
                             )) : (
                                 <tr>
-                                    <td colSpan="8" className="px-6 py-16 text-center text-gray-400 text-sm">
+                                    <td colSpan="7" className="px-6 py-16 text-center text-gray-400 text-sm">
                                         {isLoading
                                             ? 'Loading passenger assistants...'
                                             : loadError
@@ -580,7 +485,8 @@ const PAListPage = () => {
                 </div>
             </div>
 
-            {openMenu &&
+            {canManageUsers &&
+                openMenu &&
                 paMenuActions.length > 0 &&
                 createPortal(
                     <div

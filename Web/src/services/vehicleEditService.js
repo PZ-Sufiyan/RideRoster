@@ -91,6 +91,22 @@ export async function updateVehicleWithRecords({
     throw new Error('Inactive vehicles cannot be changed.')
   }
 
+  const hasDoc = (key) => {
+    if (key === 'vehicle_photo') {
+      return !!(vehicleFiles.vehicle_photo || vehicle?._existingPhotoUrl)
+    }
+    return !!(vehicleFiles[key] || existingVehicleDocs[key]?.file_url)
+  }
+  if (hasDoc('mot_certificate') && !toDateOrNull(expiry.mot)) {
+    throw new Error('MOT expiry date is required when an MOT certificate is on file.')
+  }
+  if (hasDoc('taxi_license_plate') && !toDateOrNull(expiry.taxiPlate)) {
+    throw new Error('Taxi plate expiry date is required when a taxi license plate document is on file.')
+  }
+  if (hasDoc('insurance_certificate') && !toDateOrNull(expiry.insurance)) {
+    throw new Error('Insurance expiry date is required when an insurance certificate is on file.')
+  }
+
   const uploadedForRollback = []
   const pushUpload = (meta) => {
     if (meta?.file_path) uploadedForRollback.push(meta)

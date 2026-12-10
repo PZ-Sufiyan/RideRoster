@@ -33,8 +33,8 @@ function sanitizeSegment(v) {
     .replace(/^_+|_+$/g, '')
 }
 
-/** Driver document enum keys required for registration (excluding optional safeguarding). */
-export const REQUIRED_DRIVER_DOC_TYPES = [
+/** Optional driver document types that may be uploaded at registration. */
+export const OPTIONAL_DRIVER_DOC_TYPES = [
   'driving_license_front',
   'driving_license_back',
   'taxi_badge_front',
@@ -42,6 +42,9 @@ export const REQUIRED_DRIVER_DOC_TYPES = [
   'dbs_certificate_front',
   'dbs_certificate_back',
 ]
+
+/** @deprecated Use OPTIONAL_DRIVER_DOC_TYPES — docs are no longer required at registration. */
+export const REQUIRED_DRIVER_DOC_TYPES = OPTIONAL_DRIVER_DOC_TYPES
 
 /**
  * Registers a company driver in Auth, then persists drivers + driver_documents.
@@ -75,12 +78,23 @@ export async function registerDriverWithAuthAndRecords({
     throw new Error('Passport document is required when a passport number is provided.')
   }
 
-  for (const key of REQUIRED_DRIVER_DOC_TYPES) {
-    if (!driverFiles[key]) throw new Error(`Missing required document: ${key.replace(/_/g, ' ')}`)
+  const hasLicenseDocs = !!(driverFiles.driving_license_front || driverFiles.driving_license_back)
+  const hasTaxiBadgeDocs = !!(driverFiles.taxi_badge_front || driverFiles.taxi_badge_back)
+  const hasDbsDocs = !!(driverFiles.dbs_certificate_front || driverFiles.dbs_certificate_back)
+  if (hasLicenseDocs && !toDateOrNull(expiry.license)) {
+    throw new Error('License expiry date is required when a driving license document is uploaded.')
+  }
+  if (hasTaxiBadgeDocs && !toDateOrNull(expiry.taxiBadge)) {
+    throw new Error('Taxi badge expiry date is required when a taxi badge document is uploaded.')
+  }
+  if (hasDbsDocs && !toDateOrNull(expiry.dbs)) {
+    throw new Error('DBS expiry date is required when a DBS certificate is uploaded.')
+  }
+  if (driverFiles.safeguarding_certificate && !toDateOrNull(expiry.safeguarding)) {
+    throw new Error('Safeguarding expiry date is required when a safeguarding certificate is uploaded.')
   }
 
   const licenseNo = cleanString(personal?.licenseNo)
-  if (!licenseNo) throw new Error('Driving license number is required.')
 
   const uploadedForRollback = []
   let authUserId = null
@@ -136,8 +150,10 @@ export async function registerDriverWithAuthAndRecords({
 
     const driverDocRows = []
 
-    for (const documentType of REQUIRED_DRIVER_DOC_TYPES) {
+    for (const documentType of OPTIONAL_DRIVER_DOC_TYPES) {
       const file = driverFiles[documentType]
+      if (!file) continue
+
       const meta = await uploadDriverVehicleDocument({
         companyId,
         kind: 'driver',
@@ -225,8 +241,10 @@ export async function registerDriverWithAuthAndRecords({
       })
     }
 
-    const { error: insertDriverDocsErr } = await supabaseAdmin.from('driver_documents').insert(driverDocRows)
-    if (insertDriverDocsErr) throw insertDriverDocsErr
+    if (driverDocRows.length) {
+      const { error: insertDriverDocsErr } = await supabaseAdmin.from('driver_documents').insert(driverDocRows)
+      if (insertDriverDocsErr) throw insertDriverDocsErr
+    }
 
     return {
       userId: authUserId,

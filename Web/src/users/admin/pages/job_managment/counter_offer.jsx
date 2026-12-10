@@ -134,9 +134,14 @@ const ConfirmDialog = ({ open, type, driverName, onConfirm, onCancel, loading })
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
-const CounterOfferReview = () => {
+const CounterOfferReview = ({
+    basePath = '/portal',
+    canEditJobs = true,
+    canViewUsers = true,
+}) => {
     const navigate = useNavigate();
     const { id } = useParams();
+    const jobsBase = `${basePath}/jobs`;
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -163,14 +168,14 @@ const CounterOfferReview = () => {
             // Guard: if this job is not in counter request state, redirect to job detail
             const status = String(data?.job?.driver_approval_status || '').trim().toLowerCase();
             if (!['counter request', 'counter requested'].includes(status)) {
-                navigate(`/portal/jobs/${id}`, { replace: true });
+                navigate(`${jobsBase}/${id}`, { replace: true });
             }
         } catch (e) {
             setError(e?.message || 'Could not load job.');
         } finally {
             setLoading(false);
         }
-    }, [id, navigate]);
+    }, [id, navigate, jobsBase]);
 
     useEffect(() => { load(); }, [load]);
 
@@ -187,15 +192,16 @@ const CounterOfferReview = () => {
         Number(counterPay) !== Number(originalPay);
 
     const handleConfirm = async () => {
+        if (!canEditJobs) return;
         setActing(true);
         setActionError(null);
         try {
             if (confirm.type === 'accept') {
                 await acceptCounterOffer(id, counterPay);
-                navigate(`/portal/jobs/${id}`, { replace: true });
+                navigate(`${jobsBase}/${id}`, { replace: true });
             } else {
                 await rejectCounterOffer(id);
-                navigate('/portal/jobs', { replace: true });
+                navigate(jobsBase, { replace: true });
             }
         } catch (e) {
             setActionError(e?.message || 'Action failed. Please try again.');
@@ -226,7 +232,7 @@ const CounterOfferReview = () => {
                 <p className="text-[14px] text-red-600 font-medium">{error}</p>
                 <button
                     type="button"
-                    onClick={() => navigate('/portal/jobs')}
+                    onClick={() => navigate(jobsBase)}
                     className="text-[14px] font-bold text-[#004D6D]"
                 >
                     Back to jobs
@@ -252,7 +258,7 @@ const CounterOfferReview = () => {
             <div>
                 <button
                     type="button"
-                    onClick={() => navigate(`/portal/jobs/${id}`)}
+                    onClick={() => navigate(`${jobsBase}/${id}`)}
                     className="flex items-center gap-1.5 text-[13px] font-semibold text-[#004D6D] hover:underline mb-4"
                 >
                     <MdArrowBack size={18} />
@@ -267,25 +273,31 @@ const CounterOfferReview = () => {
                             {job?.job_name ? ` · ${job.job_name}` : ''}
                         </p>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                        <button
-                            type="button"
-                            onClick={() => setConfirm({ open: true, type: 'reject' })}
-                            disabled={acting}
-                            className="px-4 py-2 border border-red-300 text-red-600 rounded-lg bg-white hover:bg-red-50 text-[13px] font-bold transition-all disabled:opacity-50"
-                        >
-                            Reject Offer
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setConfirm({ open: true, type: 'accept' })}
-                            disabled={acting || counterPay == null}
-                            className="flex items-center gap-2 px-4 py-2 bg-[#004D6D] text-white rounded-lg hover:bg-[#003c55] text-[13px] font-bold transition-all shadow-sm disabled:opacity-50"
-                        >
-                            <MdCheck size={18} />
-                            Accept &amp; Assign
-                        </button>
-                    </div>
+                    {canEditJobs ? (
+                        <div className="flex items-center gap-3 shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setConfirm({ open: true, type: 'reject' })}
+                                disabled={acting}
+                                className="px-4 py-2 border border-red-300 text-red-600 rounded-lg bg-white hover:bg-red-50 text-[13px] font-bold transition-all disabled:opacity-50"
+                            >
+                                Reject Offer
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setConfirm({ open: true, type: 'accept' })}
+                                disabled={acting || counterPay == null}
+                                className="flex items-center gap-2 px-4 py-2 bg-[#004D6D] text-white rounded-lg hover:bg-[#003c55] text-[13px] font-bold transition-all shadow-sm disabled:opacity-50"
+                            >
+                                <MdCheck size={18} />
+                                Accept &amp; Assign
+                            </button>
+                        </div>
+                    ) : (
+                        <p className="text-[13px] text-gray-500 font-medium shrink-0">
+                            View only — you need edit jobs permission to respond.
+                        </p>
+                    )}
                 </div>
 
                 {/* Action error */}
@@ -422,13 +434,15 @@ const CounterOfferReview = () => {
                                         </div>
                                     )}
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() => navigate(`/portal/users/drivers/${driver.id}`)}
-                                    className="mt-4 w-full py-2.5 border border-gray-200 rounded-lg text-[13px] font-bold text-[#004D6D] hover:bg-gray-50 transition-colors"
-                                >
-                                    View Full Profile
-                                </button>
+                                {canViewUsers ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate(`${basePath}/users/drivers/${driver.id}`)}
+                                        className="mt-4 w-full py-2.5 border border-gray-200 rounded-lg text-[13px] font-bold text-[#004D6D] hover:bg-gray-50 transition-colors"
+                                    >
+                                        View Full Profile
+                                    </button>
+                                ) : null}
                             </>
                         ) : (
                             <p className="text-[13px] text-gray-400">No driver data available.</p>

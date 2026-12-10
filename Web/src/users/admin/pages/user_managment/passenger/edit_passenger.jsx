@@ -176,7 +176,7 @@ const LocationCard = ({
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
-const EditPassenger = () => {
+const EditPassenger = ({ basePath = '/portal', canEditProfiles = true }) => {
     const navigate = useNavigate();
     const { id } = useParams();
 
@@ -411,7 +411,7 @@ const EditPassenger = () => {
             await syncPassengerSchedules(updatedPassenger);
 
             pushToast('success', 'Passenger updated successfully. Schedules synced.');
-            navigate(`/portal/users/passengers/${id}`);
+            navigate(`${basePath}/users/passengers/${id}`);
         } catch (err) {
             pushToast('error', err?.message || 'Could not save changes.');
         } finally {
@@ -427,6 +427,14 @@ const EditPassenger = () => {
         }`;
 
     // ── Loading / error states ────────────────────────────────────────────────
+    if (!canEditProfiles) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to edit user profiles.
+            </div>
+        );
+    }
+
     if (pageLoading) {
         return (
             <div className="space-y-5 pb-20">
@@ -809,7 +817,7 @@ const EditPassenger = () => {
                 </div>
                 <div className="flex items-center gap-3">
                     <button
-                        onClick={() => navigate(`/portal/users/passengers/${id}`)}
+                        onClick={() => navigate(`${basePath}/users/passengers/${id}`)}
                         className="px-5 py-2 text-[13px] font-semibold text-gray-700 hover:bg-gray-50 transition-all rounded-lg"
                     >
                         Cancel

@@ -7,8 +7,6 @@ import {
     MdMoreVert,
     MdChevronLeft,
     MdChevronRight,
-    MdCheckBoxOutlineBlank,
-    MdCheckBox,
     MdKeyboardArrowDown,
 } from 'react-icons/md';
 import {
@@ -44,7 +42,6 @@ function formatStatusLabel(raw) {
 const ITEMS_PER_PAGE = 10;
 
 const DRIVER_ACTION_MENU_H = 188;
-const DRIVER_BULK_ACTIONS = ['Approve', 'Reject', 'Suspend'];
 
 function getDriverRowActions(rawStatus) {
     const s = (rawStatus || '').trim().toLowerCase();
@@ -86,25 +83,28 @@ function avatarUrlForDriver(d) {
     return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=f3f4f6&color=374151&size=64`;
 }
 
-const DriversPage = () => {
+const DriversPage = ({
+    basePath = '/portal',
+    canViewUsers = true,
+    canAddUsers = true,
+    canManageUsers = true,
+}) => {
     const navigate = useNavigate();
+    const driversListPath = `${basePath}/users/drivers`;
     const { drivers, loading, error: loadError, reload, setDrivers } = useDriversList();
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('All');
     const [fleetFilter, setFleetFilter] = useState('All');
-    const [selectedRows, setSelectedRows] = useState([]);
     /** Fixed-position menu (portal) so it is not clipped by table overflow */
     const [openMenu, setOpenMenu] = useState(null);
     const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
     const [isFleetDropdownOpen, setIsFleetDropdownOpen] = useState(false);
-    const [isBulkOpen, setIsBulkOpen] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const [actionError, setActionError] = useState(null);
     const [actionBusyId, setActionBusyId] = useState(null);
     const menuRef = useRef(null);
     const statusRef = useRef(null);
     const fleetRef = useRef(null);
-    const bulkRef = useRef(null);
 
     const statuses = ['All', 'Pending', 'Approved', 'Rejected', 'Suspended', 'Deleted'];
 
@@ -121,9 +121,6 @@ const DriversPage = () => {
             }
             if (fleetRef.current && !fleetRef.current.contains(e.target)) {
                 setIsFleetDropdownOpen(false);
-            }
-            if (bulkRef.current && !bulkRef.current.contains(e.target)) {
-                setIsBulkOpen(false);
             }
         };
         document.addEventListener('mousedown', handler);
@@ -188,6 +185,7 @@ const DriversPage = () => {
     };
 
     const handleStatusChange = async (action, driverId) => {
+        if (!canManageUsers) return;
         const nextStatus = driverStatusFromAction(action);
         if (!nextStatus) return;
         setActionBusyId(driverId);
@@ -202,54 +200,9 @@ const DriversPage = () => {
         }
     };
 
-    const handleBulkAction = async (action) => {
-        const nextStatus = driverStatusFromAction(action);
-        if (!nextStatus || selectedRows.length === 0) {
-            setIsBulkOpen(false);
-            return;
-        }
-        setActionBusyId('bulk');
-        try {
-            const ids = selectedRows.filter((driverId) => {
-                const row = drivers.find((d) => d.id === driverId);
-                return String(row?.status || '').trim().toLowerCase() !== 'deleted';
-            });
-            await Promise.all(ids.map((driverId) => updateDriver(driverId, { status: nextStatus })));
-            setDrivers((prev) =>
-                prev.map((row) =>
-                    ids.includes(row.id) ? { ...row, status: nextStatus } : row
-                )
-            );
-            setSelectedRows([]);
-            setIsBulkOpen(false);
-        } catch (e) {
-            setActionError(e?.message || 'Could not update selected drivers.');
-        } finally {
-            setActionBusyId(null);
-        }
-    };
-
-    const toggleRow = (id) => {
-        setSelectedRows((prev) =>
-            prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id]
-        );
-    };
-
-    const toggleAll = () => {
-        const pageIds = paginated.map((d) => d.id);
-        const allSelected = pageIds.every((id) => selectedRows.includes(id));
-        setSelectedRows((prev) =>
-            allSelected ? prev.filter((id) => !pageIds.includes(id)) : [...new Set([...prev, ...pageIds])]
-        );
-    };
-
-    const allPageSelected = paginated.length > 0 && paginated.every((d) => selectedRows.includes(d.id));
-
     const handlePageChange = (page) => {
         if (page >= 1 && page <= totalPages) {
             setCurrentPage(page);
-            setSelectedRows([]);
-            setIsBulkOpen(false);
         }
     };
 
@@ -274,6 +227,14 @@ const DriversPage = () => {
     const driverMenuActions = menuDriver ? getDriverRowActions(menuDriver.status) : [];
     const shimmerRows = Array.from({ length: ITEMS_PER_PAGE });
 
+    if (!canViewUsers) {
+        return (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                You do not have permission to view users.
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-5">
             {(loadError || actionError) && (
@@ -295,13 +256,15 @@ const DriversPage = () => {
                     <h1 className="text-2xl font-bold text-gray-900">Drivers</h1>
                     <p className="text-sm text-gray-500 mt-1">Manage all drivers in your company.</p>
                 </div>
-                <button
-                    onClick={() => navigate('/portal/users/drivers/add')}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-[#005580] text-white rounded-lg text-sm font-medium hover:bg-sky-900 transition-colors shadow-sm shrink-0"
-                >
-                    <MdAdd size={18} />
-                    Add New Driver
-                </button>
+                {canAddUsers ? (
+                    <button
+                        onClick={() => navigate(`${driversListPath}/add`)}
+                        className="flex items-center gap-2 px-4 py-2.5 bg-[#005580] text-white rounded-lg text-sm font-medium hover:bg-sky-900 transition-colors shadow-sm shrink-0"
+                    >
+                        <MdAdd size={18} />
+                        Add New Driver
+                    </button>
+                ) : null}
             </div>
 
             {/* Table */}
@@ -369,42 +332,6 @@ const DriversPage = () => {
                             </div>
                         </div>
 
-                        <div className="relative" ref={bulkRef}>
-                            <button
-                                type="button"
-                                onClick={() => selectedRows.length > 0 && actionBusyId !== 'bulk' && setIsBulkOpen((o) => !o)}
-                                disabled={selectedRows.length === 0 || actionBusyId === 'bulk'}
-                                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
-                                    selectedRows.length === 0 || actionBusyId === 'bulk'
-                                        ? 'text-gray-400 bg-gray-50 cursor-not-allowed'
-                                        : 'text-gray-700 bg-white border border-gray-200 hover:bg-gray-50'
-                                }`}
-                            >
-                                Bulk Actions
-                                <MdKeyboardArrowDown size={16} className="text-gray-400" />
-                            </button>
-                            {isBulkOpen && (
-                                <div className="absolute right-0 top-full mt-1 w-40 bg-white border border-gray-100 rounded-lg shadow-lg z-40 py-1">
-                                    {DRIVER_BULK_ACTIONS.map((action) => (
-                                        <button
-                                            key={action}
-                                            type="button"
-                                            onClick={() => handleBulkAction(action)}
-                                            disabled={actionBusyId === 'bulk'}
-                                            className={`block w-full text-left px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-50 ${
-                                                action === 'Approve' ? 'text-green-700 hover:bg-green-50' : ''
-                                            } ${
-                                                action === 'Reject' ? 'text-red-700 hover:bg-red-50' : ''
-                                            } ${
-                                                action === 'Suspend' ? 'text-orange-700 hover:bg-orange-50' : ''
-                                            }`}
-                                        >
-                                            {action}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
                     </div>
                 </div>
 
@@ -412,15 +339,6 @@ const DriversPage = () => {
                     <table className="w-full text-sm text-left table-fixed">
                         <thead className="border-b border-gray-100">
                             <tr>
-                                <th className="px-4 py-4 w-10">
-                                    <div className="flex items-center cursor-pointer" onClick={toggleAll}>
-                                        {allPageSelected ? (
-                                            <MdCheckBox className="text-blue-600 w-5 h-5" />
-                                        ) : (
-                                            <MdCheckBoxOutlineBlank className="text-gray-300 w-5 h-5" />
-                                        )}
-                                    </div>
-                                </th>
                                 <th className="px-4 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider w-[22%]">Driver Name</th>
                                 <th className="px-4 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider w-[18%]">Contact</th>
                                 <th className="px-4 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider w-[14%]">License No.</th>
@@ -435,12 +353,6 @@ const DriversPage = () => {
                             {loading ? (
                                 shimmerRows.map((_, index) => (
                                         <tr key={`driver-skeleton-${index}`}>
-                                            <td className="px-4 py-3.5">
-                                                <ShimmerBlock className="w-5 h-5 rounded" rounded="rounded" />
-                                            </td>
-                                            <td className="px-4 py-3.5">
-                                                <ShimmerBlock className="h-3.5 w-36 rounded-md" />
-                                            </td>
                                             <td className="px-4 py-3.5">
                                                 <div className="flex items-center gap-3">
                                                     <ShimmerBlock className="w-9 h-9 shrink-0" rounded="rounded-full" />
@@ -478,21 +390,11 @@ const DriversPage = () => {
                                 const statusLabel = formatStatusLabel(driver.status);
                                 return (
                                 <tr key={driver.id} className="hover:bg-gray-50/60 transition-colors">
-                                    {/* Checkbox */}
-                                    <td className="px-4 py-3.5">
-                                        <div className="flex items-center cursor-pointer" onClick={() => toggleRow(driver.id)}>
-                                            {selectedRows.includes(driver.id) ? (
-                                                <MdCheckBox className="text-blue-600 w-5 h-5" />
-                                            ) : (
-                                                <MdCheckBoxOutlineBlank className="text-gray-300 w-5 h-5" />
-                                            )}
-                                        </div>
-                                    </td>
                                     {/* Name + Avatar */}
                                     <td className="px-4 py-3.5 max-w-0">
                                         <div
                                             className="flex items-center gap-3 cursor-pointer group min-w-0"
-                                            onClick={() => navigate(`/portal/users/drivers/${driver.id}`)}
+                                            onClick={() => navigate(`${driversListPath}/${driver.id}`)}
                                         >
                                             <img
                                                 src={avatarUrlForDriver(driver)}
@@ -545,7 +447,7 @@ const DriversPage = () => {
                                                 type="button"
                                                 data-driver-action-trigger
                                                 onClick={(e) => toggleActionMenu(e, driver.id)}
-                                                disabled={actionBusyId === driver.id}
+                                                disabled={actionBusyId === driver.id || !canManageUsers}
                                                 className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 transition-colors disabled:opacity-50"
                                             >
                                                 <MdMoreVert size={18} />
@@ -557,7 +459,7 @@ const DriversPage = () => {
                                 );
                             }) : (
                                 <tr>
-                                    <td colSpan="9" className="px-6 py-16 text-center text-gray-400 text-sm">
+                                    <td colSpan="8" className="px-6 py-16 text-center text-gray-400 text-sm">
                                         No drivers found matching your search.
                                     </td>
                                 </tr>
@@ -612,7 +514,8 @@ const DriversPage = () => {
                 </div>
             </div>
 
-            {openMenu &&
+            {canManageUsers &&
+                openMenu &&
                 driverMenuActions.length > 0 &&
                 createPortal(
                     <div
