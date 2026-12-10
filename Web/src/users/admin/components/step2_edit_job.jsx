@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
     MdTrendingFlat, MdOutlinePinDrop, MdPerson, MdDeleteOutline,
@@ -226,7 +226,7 @@ const Step2EditJob = ({ setToasts }) => {
                 const admin = await getCompanyAdminById(uid);
                 const cid = admin?.company_id;
                 if (!cid) throw new Error('No company linked.');
-                const rows = await getPassengersForJobCreation(cid);
+                const rows = await getPassengersForJobCreation(cid, { excludeJobId: id });
                 if (!cancelled) setCatalog(rows);
             } catch (e) {
                 if (!cancelled) pushToast('error', e?.message || 'Could not load passengers.');

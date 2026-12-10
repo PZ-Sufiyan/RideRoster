@@ -129,7 +129,12 @@ export function clearJobDraft() {
 
 // ── Passenger helpers ─────────────────────────────────────────────────────────
 
-export async function getPassengersForJobCreation(companyId) {
+/**
+ * Company passengers eligible for a new/edited job assignment.
+ * Excludes anyone already on another non-completed, non-cancelled job.
+ * Pass `excludeJobId` when editing so THIS job's passengers stay available.
+ */
+export async function getPassengersForJobCreation(companyId, { excludeJobId = null } = {}) {
   if (!companyId) throw new Error('company_id is required')
 
   const { data, error } = await supabase
@@ -139,7 +144,12 @@ export async function getPassengersForJobCreation(companyId) {
     .order('surname', { ascending: true })
 
   if (error) throw error
-  return data || []
+  const passengers = data || []
+  if (passengers.length === 0) return []
+
+  const busyIds = await getPassengerIdsAssignedToActiveJobs(companyId, { excludeJobId })
+  if (!busyIds.size) return passengers
+  return passengers.filter((p) => !busyIds.has(p.id))
 }
 
 export function passengerDisplayName(p) {
@@ -367,6 +377,11 @@ export async function createJobFromDraft(companyId, draft) {
     throw new Error('Add at least one passenger.')
   if (!step3.has_outbound && !step3.has_inbound)
     throw new Error('At least one of morning or evening jobs must be enabled.')
+
+  await assertPassengersEligibleForJobAssignment(
+    companyId,
+    selected.map((p) => p?.id)
+  )
 
   const jobPayload = {
     company_id:              companyId,
@@ -897,6 +912,12 @@ export function resolveJobDropoffIdForPassenger(bundle, passenger) {
 
 export async function addPassengerRouteToJob(jobId, passenger, bundle) {
   if (!jobId || !passenger?.id) throw new Error('Job and passenger are required.')
+  const companyId = bundle?.job?.company_id
+  if (companyId) {
+    await assertPassengersEligibleForJobAssignment(companyId, [passenger.id], {
+      excludeJobId: jobId,
+    })
+  }
   const pickupId  = resolveJobPickupIdForPassenger(bundle, passenger)
   const dropoffId = resolveJobDropoffIdForPassenger(bundle, passenger)
   if (!pickupId || !dropoffId) {
@@ -1305,6 +1326,88 @@ export function isJobCompleted(job) {
     if (today > String(semesterEnd).slice(0, 10)) return true
   }
   return false
+}
+
+/** Job still blocks passenger reassignment (upcoming/active — not completed/cancelled). */
+function isPassengerBlockingJob(job) {
+  if (!job) return false
+  if (isCancelledStatus(job.status) || isCancelledStatus(job.statusRaw)) return false
+  return !isJobCompleted(job)
+}
+
+/**
+ * Passenger IDs already assigned to another active/upcoming job for this company.
+ * Uses passenger_schedules (plus legacy job_passenger_routes when present).
+ * Pass excludeJobId when editing so THIS job does not count as a conflict.
+ */
+export async function getPassengerIdsAssignedToActiveJobs(companyId, { excludeJobId = null } = {}) {
+  if (!companyId) throw new Error('company_id is required')
+
+  const { data: jobs, error: jobsErr } = await supabase
+    .from('jobs')
+    .select('id, status, semester_start, semester_end')
+    .eq('company_id', companyId)
+
+  if (jobsErr) throw jobsErr
+
+  const activeJobIds = (jobs || [])
+    .filter((job) => isPassengerBlockingJob(job))
+    .map((job) => job.id)
+    .filter((id) => id && id !== excludeJobId)
+
+  if (activeJobIds.length === 0) return new Set()
+
+  const busy = new Set()
+
+  const { data: schedRows, error: schedErr } = await supabase
+    .from('passenger_schedules')
+    .select('passenger_id')
+    .in('job_id', activeJobIds)
+    .is('exception_date', null)
+
+  if (schedErr) throw schedErr
+  for (const row of schedRows || []) {
+    if (row?.passenger_id) busy.add(row.passenger_id)
+  }
+
+  const { data: routeRows, error: routeErr } = await supabase
+    .from('job_passenger_routes')
+    .select('passenger_id')
+    .in('job_id', activeJobIds)
+
+  if (routeErr) {
+    const msg = String(routeErr.message || '')
+    const legacyUnavailable =
+      routeErr.code === 'PGRST205' ||
+      routeErr.code === '42P01' ||
+      routeErr.status === 404 ||
+      /schema cache|could not find the table|relation .+ does not exist/i.test(msg)
+    if (!legacyUnavailable) throw routeErr
+  } else {
+    for (const row of routeRows || []) {
+      if (row?.passenger_id) busy.add(row.passenger_id)
+    }
+  }
+
+  return busy
+}
+
+export const PASSENGER_ACTIVE_JOB_ASSIGN_ERROR =
+  'One or more selected passengers are already assigned to an active job. Remove them from that job first, or choose passengers who are free or on a completed job.'
+
+/** Throws if any passenger is already on another active/upcoming job. */
+export async function assertPassengersEligibleForJobAssignment(
+  companyId,
+  passengerIds,
+  { excludeJobId = null } = {}
+) {
+  const ids = [...new Set((passengerIds || []).filter(Boolean))]
+  if (!companyId || ids.length === 0) return
+
+  const busy = await getPassengerIdsAssignedToActiveJobs(companyId, { excludeJobId })
+  if (ids.some((id) => busy.has(id))) {
+    throw new Error(PASSENGER_ACTIVE_JOB_ASSIGN_ERROR)
+  }
 }
 
 export async function assertJobAllowsNewAssignment(jobId) {

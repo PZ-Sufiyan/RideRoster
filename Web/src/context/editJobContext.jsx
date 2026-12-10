@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabaseClient';
 import { getCompanyAdminById } from '../services/companyService';
 import {
     COMPLETED_JOB_ASSIGN_ERROR,
+    assertPassengersEligibleForJobAssignment,
     fetchJobDetailBundle,
     fetchJobSchedulePassengers,
     fetchJobsListPageData,
@@ -362,6 +363,12 @@ export function EditJobProvider({ children }) {
             throw new Error('Evening start time is required.');
         if (selectedPassengers.length === 0)
             throw new Error('Add at least one passenger.');
+
+        await assertPassengersEligibleForJobAssignment(
+            companyId,
+            selectedPassengers.map((p) => p?.id),
+            { excludeJobId: jobId }
+        );
 
         const previousDriverId = bundle?.job?.assigned_driver_id ?? null;
         const previousPaId = bundle?.job?.assigned_pa_id ?? null;
