@@ -11,7 +11,7 @@ import { getAllCompanies, toShortCompanyId, updateCompaniesStatusByIds } from '.
 import { ShimmerBlock } from '../../../../utils/Shimmer';
 import { formatLocalDate } from '../../../../utils/dateTime';
 
-const truncateText = (text, maxLength = 40) => {
+const truncateText = (text, maxLength = 50) => {
     if (!text) return '';
     const value = String(text);
     return value.length > maxLength ? `${value.slice(0, maxLength)}...` : value;
@@ -285,7 +285,7 @@ const Companies = () => {
                                                     {company.initials}
                                                 </div>
                                                 <span className="truncate hover:underline" title={company.name}>
-                                                    {truncateText(company.name, 40)}
+                                                    {truncateText(company.name, 50)}
                                                 </span>
                                             </Link>
                                         </td>

@@ -78,6 +78,7 @@ const FileUploadZone = ({
     value,
     onChange,
     showError = false,
+    required = false,
     tempCompanyId,
 }) => {
     const inputRef = useRef(null);
@@ -130,7 +131,7 @@ const FileUploadZone = ({
         if (doc?.file_url) window.open(doc.file_url, '_blank', 'noopener,noreferrer');
     };
 
-    const showRequiredError = showError && !doc && !uploading;
+    const showRequiredError = required && showError && !doc && !uploading;
 
     return (
         <div className="space-y-1.5">
@@ -284,13 +285,12 @@ const Admin_Register_ComplianceDocs = ({ value, onChange, onNext, onPrev, tempCo
     const errors = useMemo(() => {
         const e = {};
         const coiNumberError = validateIdentifier(company.coioe_registration_number, {
+            required: false,
             label: 'Registration number',
         });
         if (coiNumberError) e.coioe_registration_number = coiNumberError;
-        const issueDateError = validateIssueDate(company.coioe_issue_date);
+        const issueDateError = validateIssueDate(company.coioe_issue_date, { required: false });
         if (issueDateError) e.coioe_issue_date = issueDateError;
-        if (!documents.certificate_of_incorporation)
-            e.certificate_of_incorporation = 'Document upload required';
         const policyError = validateIdentifier(company.cic_policy_number, {
             required: false,
             label: 'Policy number',
@@ -354,16 +354,26 @@ const Admin_Register_ComplianceDocs = ({ value, onChange, onNext, onPrev, tempCo
             </p>
         ) : null;
 
-    // ── Derived doc counts for the header badge ──
-    const requiredDocKeys = ['certificate_of_incorporation'];
-    const uploadedCount = requiredDocKeys.filter((k) => documents[k]).length;
-    const totalRequired = requiredDocKeys.length;
+    // ── Derived doc counts for the header badge (all docs optional) ──
+    const optionalDocKeys = [
+        'certificate_of_incorporation',
+        'commercial_insurance_certificate',
+        'vat_certificate',
+        'primary_admin_id',
+        'operator_license',
+        'public_liability_insurance',
+    ];
+    const uploadedCount = optionalDocKeys.filter((k) => documents[k]).length;
+    const totalDocs = optionalDocKeys.length;
 
     // ── Per-block status ──
-    const coioeStatus = deriveStatus(
-        !!documents.certificate_of_incorporation,
-        !!(company.coioe_registration_number && company.coioe_issue_date),
-    );
+    const coioeStatus = useMemo(() => {
+        const doc = !!documents.certificate_of_incorporation;
+        const number = company.coioe_registration_number?.trim();
+        const issueDate = company.coioe_issue_date?.trim();
+        if (!doc && !number && !issueDate) return 'optional';
+        return deriveStatus(doc, !!(number && issueDate));
+    }, [company, documents]);
     const cicStatus = useMemo(() => {
         const doc = !!documents.commercial_insurance_certificate;
         const policy = company.cic_policy_number?.trim();
@@ -390,22 +400,22 @@ const Admin_Register_ComplianceDocs = ({ value, onChange, onNext, onPrev, tempCo
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h2 className="text-[22px] font-bold text-[#1e293b]">Compliance & Legal Documents</h2>
-                    <p className="text-[15px] text-gray-500 mt-1">Upload and verify mandatory business documentation.</p>
+                    <p className="text-[15px] text-gray-500 mt-1">Upload business documentation (all optional).</p>
                 </div>
                 <div className={[
                     'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-bold',
-                    uploadedCount === totalRequired
+                    uploadedCount > 0
                         ? 'bg-green-50 text-green-600'
                         : 'bg-blue-50 text-[#2f6b8f]',
                 ].join(' ')}>
                     <MdInfo size={16} />
-                    {uploadedCount} of {totalRequired} Required Docs Uploaded
+                    {uploadedCount} of {totalDocs} Optional Docs Uploaded
                 </div>
             </div>
 
             <div className="flex flex-col lg:flex-row gap-6 items-start">
 
-                {/* ── Left Column: Required Documents ── */}
+                {/* ── Left Column: Documents ── */}
                 <div className="flex-1 space-y-6 min-w-0">
 
                     {/* ── 1. Company Registration ── */}
@@ -418,8 +428,8 @@ const Admin_Register_ComplianceDocs = ({ value, onChange, onNext, onPrev, tempCo
                                     </svg>
                                 </div>
                                 <div>
-                                    <h3 className="text-[15px] font-bold text-[#1e293b]">Proof of Company Registration <span className="text-red-500">*</span></h3>
-                                    <p className="text-[13px] text-gray-500 font-medium mt-0.5">Certificate of Incorporation or equivalent</p>
+                                    <h3 className="text-[15px] font-bold text-[#1e293b]">Proof of Company Registration</h3>
+                                    <p className="text-[13px] text-gray-500 font-medium mt-0.5">Certificate of Incorporation or equivalent (optional)</p>
                                 </div>
                             </div>
                             {STATUS_BADGE[coioeStatus]}
@@ -428,7 +438,7 @@ const Admin_Register_ComplianceDocs = ({ value, onChange, onNext, onPrev, tempCo
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
                             <div className="space-y-1.5">
                                 <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wide">
-                                    Registration Number <span className="text-red-500">*</span>
+                                    Registration Number
                                 </label>
                                 <input
                                     type="text"
@@ -443,7 +453,7 @@ const Admin_Register_ComplianceDocs = ({ value, onChange, onNext, onPrev, tempCo
                             </div>
                             <div className="space-y-1.5">
                                 <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wide">
-                                    Issue Date <span className="text-red-500">*</span>
+                                    Issue Date
                                 </label>
                                 <div className="relative">
                                     <input

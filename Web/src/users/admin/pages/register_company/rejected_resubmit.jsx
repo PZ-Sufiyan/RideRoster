@@ -61,7 +61,7 @@ const FLEET_SIZES = [
 ];
 
 const DOC_SLOTS = [
-    { key: 'certificate_of_incorporation', label: 'Certificate of Incorporation', required: true },
+    { key: 'certificate_of_incorporation', label: 'Certificate of Incorporation', required: false },
     { key: 'operator_license', label: 'Operator License', required: false },
     { key: 'public_liability_insurance', label: 'Public Liability Insurance', required: false },
     { key: 'commercial_insurance_certificate', label: 'Commercial Insurance Certificate', required: false },
@@ -612,7 +612,7 @@ const RejectedResubmit = () => {
                 <div className="bg-white border border-gray-200 rounded-2xl p-6 lg:p-8 shadow-sm">
                     <SectionTitle icon={MdDescription}>Compliance</SectionTitle>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-5 mb-6">
-                        <Field label="COI registration number" required error={show('coioe_registration_number')}>
+                        <Field label="COI registration number" error={show('coioe_registration_number')}>
                             <input
                                 maxLength={IDENTIFIER_MAX}
                                 value={company.coioe_registration_number}
@@ -620,7 +620,7 @@ const RejectedResubmit = () => {
                                 className={controlClass(show('coioe_registration_number'))}
                             />
                         </Field>
-                        <Field label="COI issue date" required error={show('coioe_issue_date')}>
+                        <Field label="COI issue date" error={show('coioe_issue_date')}>
                             <input
                                 type="date"
                                 max={todayIsoDate()}

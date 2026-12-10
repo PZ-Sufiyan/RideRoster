@@ -1,9 +1,9 @@
 import { getCountries } from 'libphonenumber-js'
 import { isPossiblePhoneNumber, parsePhoneNumber } from 'react-phone-number-input'
 
-export const PERSON_NAME_MAX = 25
-export const COMPANY_NAME_MAX = 50
-export const ADDRESS_MAX = 50
+export const PERSON_NAME_MAX = 50
+export const COMPANY_NAME_MAX = 250
+export const ADDRESS_MAX = 250
 export const IDENTIFIER_MIN = 4
 export const IDENTIFIER_MAX = 20
 export const AUTHORITY_MAX = 50
@@ -292,12 +292,16 @@ export function getCompanyRegistrationErrors({ company = {}, admin = {}, documen
   setError(
     errors,
     'coioe_registration_number',
-    validateIdentifier(company.coioe_registration_number, { label: 'Registration number' }),
+    validateIdentifier(company.coioe_registration_number, {
+      required: false,
+      label: 'Registration number',
+    }),
   )
-  setError(errors, 'coioe_issue_date', validateIssueDate(company.coioe_issue_date))
-  if (!documents.certificate_of_incorporation) {
-    errors.certificate_of_incorporation = 'Certificate of Incorporation is required.'
-  }
+  setError(
+    errors,
+    'coioe_issue_date',
+    validateIssueDate(company.coioe_issue_date, { required: false }),
+  )
 
   setError(
     errors,
