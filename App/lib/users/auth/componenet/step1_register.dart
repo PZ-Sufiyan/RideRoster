@@ -218,8 +218,11 @@ class _Step1RegisterState extends State<Step1Register> {
     final phone = _phoneCtrl.value;
     final phoneError = RegisterPhone.validateMobile(context, phone);
     final emergencyPhone = _emergencyPhoneCtrl.value;
-    final emergencyPhoneError =
-        RegisterPhone.validateMobile(context, emergencyPhone);
+    final emergencyPhoneError = RegisterPhone.validateMobile(
+      context,
+      emergencyPhone,
+      required: false,
+    );
 
     final result = DriverRegisterValidators.validateStep1(
       firstName: firstName,
@@ -234,6 +237,7 @@ class _Step1RegisterState extends State<Step1Register> {
       emergencyContactName: _emergencyContactNameCtrl.text,
       emergencyContactPhone: emergencyPhone.international,
       nationality: nationality,
+      passportNumber: _passportNumberCtrl.text.trim(),
     );
 
     final errors = Map<String, String>.from(result.errors);
@@ -615,7 +619,7 @@ class _Step1RegisterState extends State<Step1Register> {
           SizedBox(height: SizeConfig.r(18)),
 
           // ── Residential Address ───────────────────────────────────────────
-          const RegFieldLabel('Residential Address *'),
+          const RegFieldLabel('Residential Address'),
           SizedBox(height: SizeConfig.r(6)),
           RegField(
             controller: _residentialAddressCtrl,
@@ -627,7 +631,7 @@ class _Step1RegisterState extends State<Step1Register> {
           SizedBox(height: SizeConfig.r(18)),
 
           // ── Emergency Contact ─────────────────────────────────────────────
-          const RegFieldLabel('Emergency Contact Name *'),
+          const RegFieldLabel('Emergency Contact Name'),
           SizedBox(height: SizeConfig.r(6)),
           RegField(
             controller: _emergencyContactNameCtrl,
@@ -641,7 +645,7 @@ class _Step1RegisterState extends State<Step1Register> {
           ),
           SizedBox(height: SizeConfig.r(18)),
 
-          const RegFieldLabel('Emergency Contact Phone *'),
+          const RegFieldLabel('Emergency Contact Phone'),
           SizedBox(height: SizeConfig.r(6)),
           RegMobileField(
             controller: _emergencyPhoneCtrl,
@@ -773,6 +777,10 @@ class _Step1RegisterState extends State<Step1Register> {
           RegField(
             controller: _passportNumberCtrl,
             hintText: 'Enter passport number',
+            maxLength: DriverRegisterValidators.passportNumberMaxLength,
+            inputFormatters: DriverRegisterValidators.passportNumberFormatters,
+            errorText: _fieldErrors['passportNumber'],
+            onChanged: (_) => _clearFieldError('passportNumber'),
           ),
           SizedBox(height: SizeConfig.r(18)),
 

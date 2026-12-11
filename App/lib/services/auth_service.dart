@@ -604,23 +604,89 @@ class AuthService extends ApiService {
     if (mobileError != null) {
       return AuthResult.failure(mobileError);
     }
-    if (residentialAddress == null || residentialAddress.trim().isEmpty) {
-      return AuthResult.failure('Residential address is required.');
+    if (emergencyContactName != null &&
+        emergencyContactName.trim().isNotEmpty) {
+      final emergencyNameError = DriverRegisterValidators.emergencyNameValue(
+        emergencyContactName,
+        required: false,
+      );
+      if (emergencyNameError != null) {
+        return AuthResult.failure(emergencyNameError);
+      }
     }
-    if (emergencyContactName == null || emergencyContactName.trim().isEmpty) {
-      return AuthResult.failure('Emergency contact name is required.');
-    }
-    if (emergencyContactPhone == null || emergencyContactPhone.trim().isEmpty) {
-      return AuthResult.failure('Emergency contact phone is required.');
+    if (emergencyContactPhone != null &&
+        emergencyContactPhone.trim().isNotEmpty) {
+      final emergencyPhoneError = DriverRegisterValidators.mobileNumberValue(
+        emergencyContactPhone,
+        required: false,
+        label: 'Emergency contact phone',
+      );
+      if (emergencyPhoneError != null) {
+        return AuthResult.failure(emergencyPhoneError);
+      }
     }
     if (nationality == null || nationality.trim().isEmpty) {
       return AuthResult.failure('Nationality is required.');
     }
+    if (passportNumber != null && passportNumber.trim().isNotEmpty) {
+      final passportNumberError = DriverRegisterValidators.passportNumberValue(
+        passportNumber,
+      );
+      if (passportNumberError != null) {
+        return AuthResult.failure(passportNumberError);
+      }
+    }
     if (licenseNumber == null || licenseNumber.trim().isEmpty) {
       return AuthResult.failure('License number is required.');
     }
-    if (taxiPlateNumber.trim().isEmpty) {
-      return AuthResult.failure('Taxi plate number is required.');
+    if (passportFilePath != null &&
+        passportFilePath.trim().isNotEmpty &&
+        passportExpiry == null) {
+      return AuthResult.failure(
+        'Passport expiry date is required when a passport file is uploaded.',
+      );
+    }
+    final hasDrivingLicense =
+        (drivingLicenseFrontPath?.trim().isNotEmpty ?? false) ||
+        (drivingLicenseBackPath?.trim().isNotEmpty ?? false);
+    if (hasDrivingLicense && drivingLicenseExpiry == null) {
+      return AuthResult.failure(
+        'Driving license expiry date is required when the document is uploaded.',
+      );
+    }
+    final hasTaxiBadge =
+        (taxiBadgeFrontPath?.trim().isNotEmpty ?? false) ||
+        (taxiBadgeBackPath?.trim().isNotEmpty ?? false);
+    if (hasTaxiBadge && taxiBadgeExpiry == null) {
+      return AuthResult.failure(
+        'Taxi badge expiry date is required when the document is uploaded.',
+      );
+    }
+    final hasDbs =
+        (dbsCertFrontPath?.trim().isNotEmpty ?? false) ||
+        (dbsCertBackPath?.trim().isNotEmpty ?? false);
+    if (hasDbs && dbsCertExpiry == null) {
+      return AuthResult.failure(
+        'DBS certificate expiry date is required when the document is uploaded.',
+      );
+    }
+    if ((motCertificatePath?.trim().isNotEmpty ?? false) &&
+        motCertificateExpiry == null) {
+      return AuthResult.failure(
+        'MOT certificate expiry date is required when the document is uploaded.',
+      );
+    }
+    if ((taxiLicensePlatePath?.trim().isNotEmpty ?? false) &&
+        taxiLicensePlateExpiry == null) {
+      return AuthResult.failure(
+        'Taxi license plate expiry date is required when the document is uploaded.',
+      );
+    }
+    if ((insuranceCertificatePath?.trim().isNotEmpty ?? false) &&
+        insuranceCertificateExpiry == null) {
+      return AuthResult.failure(
+        'Insurance certificate expiry date is required when the document is uploaded.',
+      );
     }
 
     // Validate other-certificate lists are consistent
@@ -672,9 +738,10 @@ class AuthService extends ApiService {
               countryCode: countryCode,
               mobileNumber: mobileNumber,
             ),
-            'residential_address': residentialAddress.trim(),
-            'emergency_contact_name': emergencyContactName.trim(),
-            'emergency_contact_phone': emergencyContactPhone.trim(),
+            // DB columns are NOT NULL — store empty string when optional fields skipped.
+            'residential_address': residentialAddress?.trim() ?? '',
+            'emergency_contact_name': emergencyContactName?.trim() ?? '',
+            'emergency_contact_phone': emergencyContactPhone?.trim() ?? '',
             'passport_number': passportNumber?.trim().isEmpty == true
                 ? null
                 : passportNumber?.trim(),
@@ -820,7 +887,9 @@ class AuthService extends ApiService {
             'taxi_license_plate_number':
                 (taxiLicensePlateNumber?.trim().isNotEmpty ?? false)
                 ? taxiLicensePlateNumber!.trim()
-                : taxiPlateNumber.trim(),
+                : (taxiPlateNumber.trim().isNotEmpty
+                    ? taxiPlateNumber.trim()
+                    : registrationNumber.trim()),
             'vehicle_photo_url': vehiclePhotoUrl,
             'seating_capacity': seats,
             'name': '$make $model'.trim(),
@@ -915,6 +984,9 @@ class AuthService extends ApiService {
             'Registration successful. Check your email to confirm your account before logging in.',
       );
     } on AuthException catch (e) {
+      try {
+        await _supabase.auth.signOut();
+      } catch (_) {}
       final msg = e.message.toLowerCase();
       if (msg.contains('already') || msg.contains('registered')) {
         return AuthResult.failure(
@@ -923,6 +995,9 @@ class AuthService extends ApiService {
       }
       return AuthResult.failure(e.message);
     } on PostgrestException catch (e) {
+      try {
+        await _supabase.auth.signOut();
+      } catch (_) {}
       final msg = e.message.toLowerCase();
       if (msg.contains('duplicate') || msg.contains('unique')) {
         return AuthResult.failure(
@@ -931,8 +1006,14 @@ class AuthService extends ApiService {
       }
       return AuthResult.failure(e.message);
     } on StorageException catch (e) {
+      try {
+        await _supabase.auth.signOut();
+      } catch (_) {}
       return AuthResult.failure(e.message);
     } catch (e) {
+      try {
+        await _supabase.auth.signOut();
+      } catch (_) {}
       return AuthResult.failure('Registration failed: $e');
     }
   }

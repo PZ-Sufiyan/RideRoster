@@ -190,6 +190,7 @@ class _PaStep1PersonalState extends State<PaStep1Personal> {
       nationality: nationality,
       isBritishPassportHolder: _britishPassport,
       rightToWorkCode: _rightToWorkCodeCtrl.text.trim(),
+      passportNumber: _passportNumberCtrl.text.trim(),
     );
 
     final errors = Map<String, String>.from(result.errors);
@@ -369,7 +370,7 @@ class _PaStep1PersonalState extends State<PaStep1Personal> {
             ),
           ),
           SizedBox(height: SizeConfig.r(18)),
-          const RegFieldLabel('Residential Address *'),
+          const RegFieldLabel('Residential Address'),
           SizedBox(height: SizeConfig.r(6)),
           RegField(
             controller: _residentialAddressCtrl,
@@ -651,7 +652,7 @@ class _PaStep1PersonalState extends State<PaStep1Personal> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const RegFieldLabel('Right to Work Code *'),
+                      const RegFieldLabel('Right to Work Code'),
                       SizedBox(height: SizeConfig.r(6)),
                       RegField(
                         controller: _rightToWorkCodeCtrl,
@@ -668,6 +669,10 @@ class _PaStep1PersonalState extends State<PaStep1Personal> {
           RegField(
             controller: _passportNumberCtrl,
             hintText: 'Enter passport number',
+            maxLength: DriverRegisterValidators.passportNumberMaxLength,
+            inputFormatters: DriverRegisterValidators.passportNumberFormatters,
+            errorText: _fieldErrors['passportNumber'],
+            onChanged: (_) => _clearFieldError('passportNumber'),
           ),
           SizedBox(height: SizeConfig.r(18)),
           if (_formError != null) ...[

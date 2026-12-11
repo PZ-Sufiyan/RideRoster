@@ -76,7 +76,7 @@ class _PaStep3DocumentsState extends State<PaStep3Documents> {
           ),
           SizedBox(height: SizeConfig.r(6)),
           Text(
-            'Upload each file and enter the expiry date yourself.',
+            'All documents are optional. If you upload a document that has an expiry, enter that date.',
             style: TextStyle(
               fontSize: SizeConfig.sp(14),
               color: AppColors.textMedium,
@@ -101,6 +101,7 @@ class _PaStep3DocumentsState extends State<PaStep3Documents> {
           SizedBox(height: SizeConfig.r(14)),
           RegDocumentCard(
             title: 'Safeguarding certificate',
+            optional: true,
             file: d.safeguardingCertificate,
             onUpload: () => _pickFile((f) => d.safeguardingCertificate = f),
             expiry: d.safeguardingExpiry,
@@ -109,10 +110,15 @@ class _PaStep3DocumentsState extends State<PaStep3Documents> {
               _formError = null;
             }),
             formatDate: _fmt,
+            errorText:
+                d.safeguardingCertificate != null && d.safeguardingExpiry == null
+                    ? 'Enter the expiry date'
+                    : null,
           ),
           SizedBox(height: SizeConfig.r(14)),
           RegDocumentCard(
             title: 'Background check',
+            optional: true,
             file: d.backgroundCheckCertificate,
             onUpload: () =>
                 _pickFile((f) => d.backgroundCheckCertificate = f),
@@ -120,6 +126,7 @@ class _PaStep3DocumentsState extends State<PaStep3Documents> {
           SizedBox(height: SizeConfig.r(14)),
           RegDocumentCard(
             title: 'First aid certificate',
+            optional: true,
             file: d.firstAidCertificate,
             onUpload: () => _pickFile((f) => d.firstAidCertificate = f),
           ),

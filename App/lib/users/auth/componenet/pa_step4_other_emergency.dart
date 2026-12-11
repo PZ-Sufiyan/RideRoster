@@ -195,7 +195,11 @@ class _PaStep4OtherEmergencyState extends State<PaStep4OtherEmergency> {
   Future<void> _submit() async {
     final d = widget.data;
     final emergencyPhone = _emergencyPhoneCtrl.value;
-    final phoneError = RegisterPhone.validateMobile(context, emergencyPhone);
+    final phoneError = RegisterPhone.validateMobile(
+      context,
+      emergencyPhone,
+      required: false,
+    );
     final validation = DriverRegisterValidators.validatePaStep4Emergency(
       emergencyContactName: _emergencyNameCtrl.text,
       emergencyContactPhone: emergencyPhone.international,
@@ -467,7 +471,7 @@ class _PaStep4OtherEmergencyState extends State<PaStep4OtherEmergency> {
             ),
           ),
           SizedBox(height: SizeConfig.r(18)),
-          const RegFieldLabel('Contact full name *'),
+          const RegFieldLabel('Contact full name'),
           SizedBox(height: SizeConfig.r(6)),
           RegField(
             controller: _emergencyNameCtrl,
@@ -480,7 +484,7 @@ class _PaStep4OtherEmergencyState extends State<PaStep4OtherEmergency> {
             onChanged: (_) => _clearFieldError('emergencyContactName'),
           ),
           SizedBox(height: SizeConfig.r(18)),
-          const RegFieldLabel('Contact phone number *'),
+          const RegFieldLabel('Contact phone number'),
           SizedBox(height: SizeConfig.r(6)),
           RegMobileField(
             controller: _emergencyPhoneCtrl,

@@ -160,24 +160,35 @@ class PassengerAssistantRegistrationService extends ApiService {
     if (mobileError != null) {
       return AuthResult.failure(mobileError);
     }
-    if (residentialAddress == null || residentialAddress.trim().isEmpty) {
-      return AuthResult.failure('Residential address is required.');
-    }
     if (nationality.trim().isEmpty) {
       return AuthResult.failure('Nationality is required.');
     }
-    if (!isBritishPassportHolder &&
-        (rightToWorkCode == null || rightToWorkCode.trim().isEmpty)) {
-      return AuthResult.failure(
-        'Right to work is required for non-British passport holders.',
+    if (passportNumber != null && passportNumber.trim().isNotEmpty) {
+      final passportNumberError = DriverRegisterValidators.passportNumberValue(
+        passportNumber,
       );
+      if (passportNumberError != null) {
+        return AuthResult.failure(passportNumberError);
+      }
     }
-    if (emergencyContactName.trim().isEmpty ||
-        emergencyContactPhone.trim().isEmpty) {
-      return AuthResult.failure('Emergency contact details are required.');
+    if (emergencyContactName.trim().isNotEmpty) {
+      final emergencyNameError = DriverRegisterValidators.emergencyNameValue(
+        emergencyContactName,
+        required: false,
+      );
+      if (emergencyNameError != null) {
+        return AuthResult.failure(emergencyNameError);
+      }
     }
-    if (profilePhotoPath == null || profilePhotoPath.trim().isEmpty) {
-      return AuthResult.failure('Profile picture is required.');
+    if (emergencyContactPhone.trim().isNotEmpty) {
+      final emergencyPhoneError = DriverRegisterValidators.mobileNumberValue(
+        emergencyContactPhone,
+        required: false,
+        label: 'Emergency contact phone',
+      );
+      if (emergencyPhoneError != null) {
+        return AuthResult.failure(emergencyPhoneError);
+      }
     }
     if (passportFilePath != null &&
         passportFilePath.trim().isNotEmpty &&
@@ -186,20 +197,12 @@ class PassengerAssistantRegistrationService extends ApiService {
         'Passport expiry is required when a passport document is uploaded.',
       );
     }
-    if (safeguardingFilePath == null || safeguardingFilePath.trim().isEmpty) {
-      return AuthResult.failure('Safeguarding certificate is required.');
-    }
-    if (safeguardingExpiry == null) {
+    if (safeguardingFilePath != null &&
+        safeguardingFilePath.trim().isNotEmpty &&
+        safeguardingExpiry == null) {
       return AuthResult.failure(
-        'Safeguarding certificate expiry date is required.',
+        'Safeguarding certificate expiry date is required when the document is uploaded.',
       );
-    }
-    if (backgroundCheckFilePath == null ||
-        backgroundCheckFilePath.trim().isEmpty) {
-      return AuthResult.failure('Background check certificate is required.');
-    }
-    if (firstAidFilePath == null || firstAidFilePath.trim().isEmpty) {
-      return AuthResult.failure('First aid certificate is required.');
     }
     if (otherCertificateLabels.length != otherCertificatePaths.length) {
       return AuthResult.failure(
@@ -244,7 +247,7 @@ class PassengerAssistantRegistrationService extends ApiService {
 
       // 2) Profile image → public URL
       String? profilePictureUrl;
-      final profilePath = profilePhotoPath.trim();
+      final profilePath = profilePhotoPath?.trim() ?? '';
       if (profilePath.isNotEmpty) {
         profilePictureUrl = await _uploadFile(
           companyId: companyId,
@@ -266,10 +269,16 @@ class PassengerAssistantRegistrationService extends ApiService {
           countryCode: countryCode,
           mobileNumber: mobileNumber,
         ),
-        'residential_address': residentialAddress.trim(),
+        'residential_address': residentialAddress?.trim().isEmpty == true
+            ? null
+            : residentialAddress?.trim(),
         'profile_picture_url': profilePictureUrl,
-        'emergency_contact_name': emergencyContactName.trim(),
-        'emergency_contact_phone': emergencyContactPhone.trim(),
+        'emergency_contact_name': emergencyContactName.trim().isEmpty
+            ? null
+            : emergencyContactName.trim(),
+        'emergency_contact_phone': emergencyContactPhone.trim().isEmpty
+            ? null
+            : emergencyContactPhone.trim(),
         'nationality': nationality.trim(),
         'right_to_work_code': isBritishPassportHolder
             ? null

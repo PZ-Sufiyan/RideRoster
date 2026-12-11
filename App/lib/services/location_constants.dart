@@ -5,7 +5,7 @@ class LocationConstants {
 
   /// Radius within which pickup / drop-off completion actions are allowed.
 
-  static const double completionRadiusMeters = 10;
+  static const double completionRadiusMeters = 20;
 
   static String get pickupTooFarMessage =>
       'You must be within ${completionRadiusMeters.round()} meters of the pickup location to complete this action.';

@@ -40,10 +40,7 @@ class _PaStep2ProfilePhotoState extends State<PaStep2ProfilePhoto> {
   }
 
   void _saveAndNext() {
-    if (widget.data.profilePhoto == null) {
-      setState(() => _error = 'Please add a profile picture to continue.');
-      return;
-    }
+    setState(() => _error = null);
     widget.onNext();
   }
 
@@ -73,7 +70,7 @@ class _PaStep2ProfilePhotoState extends State<PaStep2ProfilePhoto> {
           ),
           SizedBox(height: SizeConfig.r(6)),
           Text(
-            'Upload a clear, professional headshot (JPEG, PNG, GIF or WebP).',
+            'Upload a clear, professional headshot (JPEG, PNG, GIF or WebP). Optional.',
             style: TextStyle(
               fontSize: SizeConfig.sp(14),
               color: AppColors.textMedium,

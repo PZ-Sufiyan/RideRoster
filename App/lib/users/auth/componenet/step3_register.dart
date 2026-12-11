@@ -26,6 +26,7 @@ class _Step3RegisterState extends State<Step3Register> {
   late final TextEditingController _licenseNumberCtrl;
   bool _isLoading = false;
   String? _errorMessage;
+  String? _licenseNumberError;
 
   final _authService = AuthService();
 
@@ -229,19 +230,26 @@ class _Step3RegisterState extends State<Step3Register> {
       setState(() {
         _errorMessage =
             'Please select a valid company from step 1 before registering.';
+        _licenseNumberError = null;
       });
       return;
     }
 
     final docsError = DriverRegisterValidators.validateStep3Documents(d);
     if (docsError != null) {
-      setState(() => _errorMessage = docsError);
+      setState(() {
+        _errorMessage = docsError;
+        _licenseNumberError = d.licenseNumber.trim().isEmpty
+            ? 'License number is required.'
+            : null;
+      });
       return;
     }
 
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _licenseNumberError = null;
     });
 
     final result = await _authService.driverRegister(
@@ -341,7 +349,7 @@ class _Step3RegisterState extends State<Step3Register> {
           ),
           SizedBox(height: SizeConfig.r(6)),
           Text(
-            'Upload required documents to verify your identity.',
+            'Upload documents to verify your identity (all optional).',
             style: TextStyle(
               fontSize: SizeConfig.sp(14),
               color: AppColors.textMedium,
@@ -373,18 +381,24 @@ class _Step3RegisterState extends State<Step3Register> {
           RegField(
             controller: _licenseNumberCtrl,
             hintText: 'Enter license number',
+            errorText: _licenseNumberError,
+            onChanged: (_) {
+              if (_licenseNumberError != null) {
+                setState(() => _licenseNumberError = null);
+              }
+            },
           ),
           SizedBox(height: SizeConfig.r(20)),
 
           // ── Driving License ───────────────────────────────────────────────
-          const RegFieldLabel('Driving License (Front) *'),
+          const RegFieldLabel('Driving License (Front)'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.drivingLicenseFront,
             onTap: () => _pickFile((f) => d.drivingLicenseFront = f),
           ),
           SizedBox(height: SizeConfig.r(12)),
-          const RegFieldLabel('Driving License (Back) *'),
+          const RegFieldLabel('Driving License (Back)'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.drivingLicenseBack,
@@ -399,14 +413,14 @@ class _Step3RegisterState extends State<Step3Register> {
           SizedBox(height: SizeConfig.r(20)),
 
           // ── Taxi Badge ────────────────────────────────────────────────────
-          const RegFieldLabel('Taxi Badge (Front) *'),
+          const RegFieldLabel('Taxi Badge (Front)'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.taxiBadgeFront,
             onTap: () => _pickFile((f) => d.taxiBadgeFront = f),
           ),
           SizedBox(height: SizeConfig.r(12)),
-          const RegFieldLabel('Taxi Badge (Back) *'),
+          const RegFieldLabel('Taxi Badge (Back)'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.taxiBadgeBack,
@@ -421,14 +435,14 @@ class _Step3RegisterState extends State<Step3Register> {
           SizedBox(height: SizeConfig.r(20)),
 
           // ── DBS Certificate ───────────────────────────────────────────────
-          const RegFieldLabel('DBS Certificate (Front) *'),
+          const RegFieldLabel('DBS Certificate (Front)'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.dbsCertFront,
             onTap: () => _pickFile((f) => d.dbsCertFront = f),
           ),
           SizedBox(height: SizeConfig.r(12)),
-          const RegFieldLabel('DBS Certificate (Back) *'),
+          const RegFieldLabel('DBS Certificate (Back)'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.dbsCertBack,
@@ -443,7 +457,7 @@ class _Step3RegisterState extends State<Step3Register> {
           SizedBox(height: SizeConfig.r(20)),
 
           // ── DBS Service Update ID ─────────────────────────────────────────
-          const RegFieldLabel('DBS Service Update ID (C Number) *'),
+          const RegFieldLabel('DBS Service Update ID (C Number)'),
           SizedBox(height: SizeConfig.r(6)),
           RegField(
             controller: _dbsIdCtrl,
@@ -634,14 +648,14 @@ class _Step3RegisterState extends State<Step3Register> {
           ),
           SizedBox(height: SizeConfig.r(14)),
 
-          const RegFieldLabel('V5 Document (Front) *'),
+          const RegFieldLabel('V5 Document (Front)'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.v5DocumentFront,
             onTap: () => _pickFile((f) => d.v5DocumentFront = f),
           ),
           SizedBox(height: SizeConfig.r(12)),
-          const RegFieldLabel('V5 Document (Inside) *'),
+          const RegFieldLabel('V5 Document (Inside)'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.v5DocumentInside,
@@ -649,7 +663,7 @@ class _Step3RegisterState extends State<Step3Register> {
           ),
           SizedBox(height: SizeConfig.r(18)),
 
-          const RegFieldLabel('MOT Certificate *'),
+          const RegFieldLabel('MOT Certificate'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.motCertificate,
@@ -663,7 +677,7 @@ class _Step3RegisterState extends State<Step3Register> {
           ),
           SizedBox(height: SizeConfig.r(18)),
 
-          const RegFieldLabel('Taxi License Plate *'),
+          const RegFieldLabel('Taxi License Plate'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.taxiLicensePlate,
@@ -678,7 +692,7 @@ class _Step3RegisterState extends State<Step3Register> {
           ),
           SizedBox(height: SizeConfig.r(18)),
 
-          const RegFieldLabel('Insurance Certificate *'),
+          const RegFieldLabel('Insurance Certificate'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.insuranceCertificate,
@@ -693,7 +707,7 @@ class _Step3RegisterState extends State<Step3Register> {
           ),
           SizedBox(height: SizeConfig.r(18)),
 
-          const RegFieldLabel('Vehicle Photo *'),
+          const RegFieldLabel('Vehicle Photo'),
           SizedBox(height: SizeConfig.r(6)),
           UploadBox(
             file: d.vehiclePhoto,

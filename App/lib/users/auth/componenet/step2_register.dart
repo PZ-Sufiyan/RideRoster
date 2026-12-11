@@ -441,7 +441,7 @@ class _Step2RegisterState extends State<Step2Register> {
           SizedBox(height: SizeConfig.r(18)),
 
           // ── Taxi Plate ────────────────────────────────────────────────────
-          const RegFieldLabel('Vehicle Taxi Plate Number *'),
+          const RegFieldLabel('Vehicle Taxi Plate Number'),
           SizedBox(height: SizeConfig.r(6)),
           RegField(
             controller: _taxiPlateCtrl,
@@ -452,7 +452,7 @@ class _Step2RegisterState extends State<Step2Register> {
           SizedBox(height: SizeConfig.r(18)),
 
           // ── Make ──────────────────────────────────────────────────────────
-          const RegFieldLabel('Make *'),
+          const RegFieldLabel('Make'),
           SizedBox(height: SizeConfig.r(6)),
           RegField(
             controller: _makeCtrl,
@@ -464,7 +464,7 @@ class _Step2RegisterState extends State<Step2Register> {
           SizedBox(height: SizeConfig.r(18)),
 
           // ── Model ─────────────────────────────────────────────────────────
-          const RegFieldLabel('Model *'),
+          const RegFieldLabel('Model'),
           SizedBox(height: SizeConfig.r(6)),
           RegField(
             controller: _modelCtrl,
@@ -475,7 +475,7 @@ class _Step2RegisterState extends State<Step2Register> {
           SizedBox(height: SizeConfig.r(18)),
 
           // ── Colour ────────────────────────────────────────────────────────
-          const RegFieldLabel('Vehicle Colour *'),
+          const RegFieldLabel('Vehicle Colour'),
           SizedBox(height: SizeConfig.r(6)),
           RegField(
             controller: _vehicleColourCtrl,
@@ -515,7 +515,7 @@ class _Step2RegisterState extends State<Step2Register> {
           SizedBox(height: SizeConfig.r(18)),
 
           // ── License Type (searchable autocomplete) ────────────────────────
-          const RegFieldLabel('License Type *'),
+          const RegFieldLabel('License Type'),
           SizedBox(height: SizeConfig.r(6)),
           RawAutocomplete<String>(
             textEditingController: _licensingCtrl,

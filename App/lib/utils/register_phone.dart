@@ -38,17 +38,19 @@ class RegisterPhone {
     return defaultGb;
   }
 
-  static String? validateMobile(BuildContext context, PhoneNumber? phone) {
-    return PhoneValidator.compose([
-      PhoneValidator.required(
-        context,
-        errorText: 'Mobile number is required.',
-      ),
-      PhoneValidator.validMobile(
-        context,
-        errorText: 'Enter a valid mobile number for the selected country.',
-      ),
-    ])(phone);
+  static String? validateMobile(
+    BuildContext context,
+    PhoneNumber? phone, {
+    bool required = true,
+  }) {
+    final nsn = phone?.nsn.trim() ?? '';
+    if (nsn.isEmpty) {
+      return required ? 'Mobile number is required.' : null;
+    }
+    return PhoneValidator.validMobile(
+      context,
+      errorText: 'Enter a valid mobile number for the selected country.',
+    )(phone);
   }
 
   /// Persist E.164 (`PhoneNumber.international`). Falls back to dial+national.
