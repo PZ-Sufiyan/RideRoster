@@ -4,6 +4,7 @@ import '../../../model/passenger_assistant_register_data.dart';
 import 'register_widgets.dart';
 import '../../../../utils/app_colors.dart';
 import '../../../../utils/driver_register_validators.dart';
+import '../../../../utils/media_file_picker.dart';
 import '../../../../utils/size_confg.dart';
 
 class PaStep3Documents extends StatefulWidget {
@@ -20,15 +21,13 @@ class _PaStep3DocumentsState extends State<PaStep3Documents> {
   String? _formError;
 
   Future<void> _pickFile(void Function(PlatformFile f) onPicked) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf', 'webp'],
-      withData: false,
-      withReadStream: false,
+    final file = await pickUploadFile(
+      context,
+      kind: UploadPickKind.documentOrImage,
     );
-    if (result != null && result.files.isNotEmpty) {
+    if (file != null) {
       setState(() {
-        onPicked(result.files.first);
+        onPicked(file);
         _formError = null;
       });
     }

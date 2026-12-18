@@ -292,7 +292,7 @@ class DriverRegisterValidators {
       requiredText(registrationNumber, label: 'Registration number'),
     );
     if (yearOfFirstRegistration == null) {
-      errors['year'] = 'Year of first registration is required.';
+      errors['year'] = 'Date of first registration is required.';
     }
     if (category == null || category.isEmpty) {
       errors['vehicleType'] = 'Please select a vehicle type.';

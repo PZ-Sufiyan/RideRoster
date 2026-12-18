@@ -11,6 +11,7 @@ import '../../../../providers/connectivity_provider.dart';
 import '../../../../providers/driver_profile_provider.dart';
 import '../../../../services/driver_profile_edit_service.dart';
 import '../../../../utils/app_colors.dart';
+import '../../../../utils/media_file_picker.dart';
 import '../../../../utils/size_confg.dart';
 import '../../../auth/componenet/register_widgets.dart';
 import 'edit_upload_box.dart';
@@ -557,26 +558,12 @@ class _DriverEditProfilePageState extends State<DriverEditProfilePage> {
 // Shared helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-Future<PlatformFile?> pickImageFile() async {
-  final result = await FilePicker.platform.pickFiles(
-    type: FileType.image,
-    allowMultiple: false,
-    withData: false,
-    withReadStream: false,
-  );
-  if (result == null || result.files.isEmpty) return null;
-  return result.files.first;
+Future<PlatformFile?> pickImageFile(BuildContext context) {
+  return pickUploadFile(context, kind: UploadPickKind.imageOnly);
 }
 
-Future<PlatformFile?> pickDocumentFile() async {
-  final result = await FilePicker.platform.pickFiles(
-    type: FileType.custom,
-    allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
-    withData: false,
-    withReadStream: false,
-  );
-  if (result == null || result.files.isEmpty) return null;
-  return result.files.first;
+Future<PlatformFile?> pickDocumentFile(BuildContext context) {
+  return pickUploadFile(context, kind: UploadPickKind.documentOrImage);
 }
 
 String formatEditDate(DateTime d) {
@@ -629,7 +616,7 @@ class _ProfilePhotoSectionState extends State<_ProfilePhotoSection> {
   }
 
   Future<void> _pick() async {
-    final file = await pickImageFile();
+    final file = await pickImageFile(context);
     if (file != null) setState(() => _picked = file);
   }
 
@@ -1115,7 +1102,7 @@ class _PassportDocumentSectionState extends State<_PassportDocumentSection> {
           newFile: _picked,
           existingUrl: _existingFileUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _picked = file);
           },
           onClearNew: () => setState(() => _picked = null),
@@ -1229,7 +1216,7 @@ class _PairedDocumentSectionState extends State<_PairedDocumentSection> {
           newFile: _front,
           existingUrl: _existingFrontUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _front = file);
           },
           onClearNew: () => setState(() => _front = null),
@@ -1241,7 +1228,7 @@ class _PairedDocumentSectionState extends State<_PairedDocumentSection> {
           newFile: _back,
           existingUrl: _existingBackUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _back = file);
           },
           onClearNew: () => setState(() => _back = null),
@@ -1355,7 +1342,7 @@ class _DrivingLicenseSectionState extends State<_DrivingLicenseSection> {
           newFile: _front,
           existingUrl: _existingFrontUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _front = file);
           },
           onClearNew: () => setState(() => _front = null),
@@ -1367,7 +1354,7 @@ class _DrivingLicenseSectionState extends State<_DrivingLicenseSection> {
           newFile: _back,
           existingUrl: _existingBackUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _back = file);
           },
           onClearNew: () => setState(() => _back = null),
@@ -1476,7 +1463,7 @@ class _DbsDocumentSectionState extends State<_DbsDocumentSection> {
           newFile: _front,
           existingUrl: _existingFrontUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _front = file);
           },
           onClearNew: () => setState(() => _front = null),
@@ -1488,7 +1475,7 @@ class _DbsDocumentSectionState extends State<_DbsDocumentSection> {
           newFile: _back,
           existingUrl: _existingBackUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _back = file);
           },
           onClearNew: () => setState(() => _back = null),
@@ -1580,7 +1567,7 @@ class _SingleDriverDocumentSectionState
           newFile: _picked,
           existingUrl: _existingFileUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _picked = file);
           },
           onClearNew: () => setState(() => _picked = null),
@@ -1693,7 +1680,7 @@ class _PairedVehicleDocumentSectionState
           newFile: _front,
           existingUrl: _existingFrontUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _front = file);
           },
           onClearNew: () => setState(() => _front = null),
@@ -1705,7 +1692,7 @@ class _PairedVehicleDocumentSectionState
           newFile: _back,
           existingUrl: _existingBackUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _back = file);
           },
           onClearNew: () => setState(() => _back = null),
@@ -1796,7 +1783,7 @@ class _SingleVehicleDocumentSectionState
           newFile: _picked,
           existingUrl: _existingFileUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _picked = file);
           },
           onClearNew: () => setState(() => _picked = null),
@@ -1905,7 +1892,7 @@ class _TaxiLicensePlateSectionState extends State<_TaxiLicensePlateSection> {
           newFile: _picked,
           existingUrl: _existingFileUrl,
           onPick: () async {
-            final file = await pickDocumentFile();
+            final file = await pickDocumentFile(context);
             if (file != null) setState(() => _picked = file);
           },
           onClearNew: () => setState(() => _picked = null),
@@ -1950,7 +1937,7 @@ class _VehiclePhotoSectionState extends State<_VehiclePhotoSection> {
   }
 
   Future<void> _pick() async {
-    final file = await pickImageFile();
+    final file = await pickImageFile(context);
     if (file != null) setState(() => _picked = file);
   }
 

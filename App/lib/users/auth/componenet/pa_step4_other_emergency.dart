@@ -1,10 +1,10 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:phone_form_field/phone_form_field.dart';
 import '../../../model/passenger_assistant_register_data.dart';
 import 'register_widgets.dart';
 import '../../../../utils/app_colors.dart';
 import '../../../../utils/driver_register_validators.dart';
+import '../../../../utils/media_file_picker.dart';
 import '../../../../utils/register_phone.dart';
 import '../../../../utils/size_confg.dart';
 import '../../../../services/passenger_assistant_registration_service.dart';
@@ -171,18 +171,17 @@ class _PaStep4OtherEmergencyState extends State<PaStep4OtherEmergency> {
     );
 
     if (label == null || label.isEmpty) return;
+    if (!mounted) return;
 
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf', 'webp'],
-      withData: false,
-      withReadStream: false,
+    final file = await pickUploadFile(
+      context,
+      kind: UploadPickKind.documentOrImage,
     );
 
-    if (result != null && result.files.isNotEmpty) {
+    if (file != null) {
       setState(() {
         widget.data.otherCertificates.add(
-          PaOtherCertificate(label: label, file: result.files.first),
+          PaOtherCertificate(label: label, file: file),
         );
       });
     }

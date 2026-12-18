@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../model/driver_register_data.dart';
 import '../../../../utils/app_colors.dart';
 import '../../../../utils/driver_register_validators.dart';
+import '../../../../utils/media_file_picker.dart';
 import '../../../../utils/size_confg.dart';
 import '../../../../services/auth_service.dart';
 import 'register_widgets.dart';
@@ -47,14 +48,12 @@ class _Step3RegisterState extends State<Step3Register> {
   // ── File picker ────────────────────────────────────────────────────────────
 
   Future<void> _pickFile(void Function(PlatformFile f) onPicked) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
-      withData: false,
-      withReadStream: false,
+    final file = await pickUploadFile(
+      context,
+      kind: UploadPickKind.documentOrImage,
     );
-    if (result != null && result.files.isNotEmpty) {
-      setState(() => onPicked(result.files.first));
+    if (file != null) {
+      setState(() => onPicked(file));
     }
   }
 
@@ -197,19 +196,17 @@ class _Step3RegisterState extends State<Step3Register> {
     );
 
     if (label == null || label.isEmpty) return;
+    if (!mounted) return;
 
-    // Now open file picker
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
-      withData: false,
-      withReadStream: false,
+    final file = await pickUploadFile(
+      context,
+      kind: UploadPickKind.documentOrImage,
     );
 
-    if (result != null && result.files.isNotEmpty) {
+    if (file != null) {
       setState(() {
         widget.data.otherCertificates.add(
-          OtherCertificate(label: label, file: result.files.first),
+          OtherCertificate(label: label, file: file),
         );
       });
     }

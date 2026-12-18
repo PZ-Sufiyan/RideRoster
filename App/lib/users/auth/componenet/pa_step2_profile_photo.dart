@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../model/passenger_assistant_register_data.dart';
 import 'register_widgets.dart';
 import '../../../../utils/app_colors.dart';
+import '../../../../utils/media_file_picker.dart';
 import '../../../../utils/size_confg.dart';
 
 class PaStep2ProfilePhoto extends StatefulWidget {
@@ -25,15 +25,13 @@ class _PaStep2ProfilePhotoState extends State<PaStep2ProfilePhoto> {
   String? _error;
 
   Future<void> _pick() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      allowMultiple: false,
-      withData: false,
-      withReadStream: false,
+    final file = await pickUploadFile(
+      context,
+      kind: UploadPickKind.imageOnly,
     );
-    if (result != null && result.files.isNotEmpty) {
+    if (file != null) {
       setState(() {
-        widget.data.profilePhoto = result.files.first;
+        widget.data.profilePhoto = file;
         _error = null;
       });
     }

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../model/driver_register_data.dart';
 import '../../../../utils/app_colors.dart';
 import '../../../../utils/driver_register_validators.dart';
+import '../../../../utils/full_date_picker.dart';
 import '../../../../utils/size_confg.dart';
 import 'register_widgets.dart';
 
@@ -356,20 +357,14 @@ class _Step2RegisterState extends State<Step2Register> {
 
   // ── Pickers ────────────────────────────────────────────────────────────────
 
-  Future<void> _pickYear() async {
+  Future<void> _pickRegistrationDate() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await pickFullDate(
+      context,
       initialDate: _yearOfRegistration ?? now,
       firstDate: DateTime(1990),
       lastDate: now,
-      helpText: 'Year of First Registration',
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.light(primary: AppColors.primary),
-        ),
-        child: child!,
-      ),
+      title: 'Date of First Registration',
     );
     if (picked != null) setState(() => _yearOfRegistration = picked);
   }
@@ -485,8 +480,8 @@ class _Step2RegisterState extends State<Step2Register> {
           ),
           SizedBox(height: SizeConfig.r(18)),
 
-          // ── Year ──────────────────────────────────────────────────────────
-          const RegFieldLabel('Year of First Registration *'),
+          // ── Date of first registration ────────────────────────────────────
+          const RegFieldLabel('Date of First Registration *'),
           SizedBox(height: SizeConfig.r(6)),
           _DropdownTile(
             value: _yearOfRegistration != null
@@ -495,7 +490,7 @@ class _Step2RegisterState extends State<Step2Register> {
             placeholder: _formatDate(now),
             hasError: _fieldErrors['year'] != null,
             onTap: () async {
-              await _pickYear();
+              await _pickRegistrationDate();
               if (_yearOfRegistration != null) {
                 _clearFieldError('year');
               }
