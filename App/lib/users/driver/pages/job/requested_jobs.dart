@@ -159,6 +159,8 @@ class _RequestedJobsPageState extends State<RequestedJobsPage> {
                   SizedBox(height: SizeConfig.r(20)),
                   TextFormField(
                     controller: controller,
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
                     autofocus: true,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,

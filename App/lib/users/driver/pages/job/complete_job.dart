@@ -841,6 +841,8 @@ class _JobCommentsCard extends StatelessWidget {
           SizedBox(height: SizeConfig.r(12)),
           TextField(
             controller: controller,
+            onTapOutside: (_) =>
+                FocusManager.instance.primaryFocus?.unfocus(),
             maxLines: 4,
             style: TextStyle(
               fontSize: SizeConfig.sp(13),

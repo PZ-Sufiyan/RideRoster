@@ -772,6 +772,8 @@ class _ExtendedWaitDialogState extends State<_ExtendedWaitDialog> {
                   height: SizeConfig.r(40),
                   child: TextField(
                     controller: _timeController,
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
                     keyboardType: TextInputType.number,
                     textAlign: TextAlign.center,
                     style: TextStyle(

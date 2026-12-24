@@ -643,6 +643,8 @@ class _LeaveRequestFormView extends StatelessWidget {
                       height: SizeConfig.r(150),
                       child: TextField(
                         controller: reasonController,
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
                         maxLength: 250,
                         maxLines: null,
                         expands: true,
