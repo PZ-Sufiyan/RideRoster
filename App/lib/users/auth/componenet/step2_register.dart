@@ -540,6 +540,8 @@ class _Step2RegisterState extends State<Step2Register> {
               return TextField(
                 controller: controller,
                 focusNode: focusNode,
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
                 enabled: !_isLoadingLicenseTypes,
                 onChanged: (_) {
                   _selectedLicensing = null;

@@ -122,6 +122,8 @@ class _Step3RegisterState extends State<Step3Register> {
               TextField(
                 controller: labelCtrl,
                 autofocus: true,
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
                 textCapitalization: TextCapitalization.words,
                 style: TextStyle(
                   fontSize: SizeConfig.sp(15),

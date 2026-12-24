@@ -409,6 +409,8 @@ class _PaStep1PersonalState extends State<PaStep1Personal> {
                     return TextField(
                       controller: controller,
                       focusNode: focusNode,
+                      onTapOutside: (_) =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
                       onChanged: (_) => _clearFieldError('company'),
                       style: TextStyle(
                         fontSize: SizeConfig.sp(15),

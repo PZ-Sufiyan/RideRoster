@@ -99,6 +99,8 @@ class _PaStep4OtherEmergencyState extends State<PaStep4OtherEmergency> {
               TextField(
                 controller: labelCtrl,
                 autofocus: true,
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
                 textCapitalization: TextCapitalization.words,
                 style: TextStyle(
                   fontSize: SizeConfig.sp(15),

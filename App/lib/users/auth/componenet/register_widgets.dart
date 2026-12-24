@@ -74,6 +74,8 @@ class RegField extends StatelessWidget {
           controller: controller,
           obscureText: obscureText,
           keyboardType: keyboardType,
+          onTapOutside: (_) =>
+              FocusManager.instance.primaryFocus?.unfocus(),
           inputFormatters: inputFormatters,
           onChanged: onChanged,
           textCapitalization: textCapitalization,
@@ -167,6 +169,8 @@ class RegMobileField extends StatelessWidget {
 
     return PhoneFormField(
       controller: controller,
+      onTapOutside: (_) =>
+          FocusManager.instance.primaryFocus?.unfocus(),
       validator: (phone) => RegisterPhone.validateMobile(context, phone),
       autovalidateMode: AutovalidateMode.disabled,
       countrySelectorNavigator: const CountrySelectorNavigator.modalBottomSheet(

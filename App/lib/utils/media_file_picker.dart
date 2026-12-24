@@ -22,6 +22,8 @@ Future<PlatformFile?> pickUploadFile(
   BuildContext context, {
   UploadPickKind kind = UploadPickKind.documentOrImage,
 }) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+
   final choice = await showModalBottomSheet<_UploadSource>(
     context: context,
     backgroundColor: Colors.white,
@@ -38,95 +40,97 @@ Future<PlatformFile?> pickUploadFile(
             SizeConfig.r(8),
             SizeConfig.r(12),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: SizeConfig.r(40),
-                height: SizeConfig.r(4),
-                margin: EdgeInsets.only(bottom: SizeConfig.r(8)),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE0E8F3),
-                  borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: SizeConfig.r(40),
+                  height: SizeConfig.r(4),
+                  margin: EdgeInsets.only(bottom: SizeConfig.r(8)),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0E8F3),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              Text(
-                'Upload',
-                style: TextStyle(
-                  fontSize: SizeConfig.sp(16),
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textDark,
-                ),
-              ),
-              SizedBox(height: SizeConfig.r(4)),
-              Text(
-                kind == UploadPickKind.imageOnly
-                    ? 'Take a photo, choose from gallery, or pick an image file.'
-                    : 'Take a photo, choose from gallery, or pick a file (image or PDF).',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: SizeConfig.sp(13),
-                  color: AppColors.textMedium,
-                ),
-              ),
-              SizedBox(height: SizeConfig.r(8)),
-              ListTile(
-                leading: Icon(
-                  Icons.photo_camera_outlined,
-                  color: AppColors.primary,
-                  size: SizeConfig.r(24),
-                ),
-                title: Text(
-                  'Take photo',
+                Text(
+                  'Upload',
                   style: TextStyle(
-                    fontSize: SizeConfig.sp(15),
+                    fontSize: SizeConfig.sp(16),
+                    fontWeight: FontWeight.w600,
                     color: AppColors.textDark,
                   ),
                 ),
-                onTap: () => Navigator.pop(ctx, _UploadSource.camera),
-              ),
-              ListTile(
-                leading: Icon(
-                  Icons.photo_library_outlined,
-                  color: AppColors.primary,
-                  size: SizeConfig.r(24),
-                ),
-                title: Text(
-                  'Photo gallery',
-                  style: TextStyle(
-                    fontSize: SizeConfig.sp(15),
-                    color: AppColors.textDark,
-                  ),
-                ),
-                onTap: () => Navigator.pop(ctx, _UploadSource.gallery),
-              ),
-              ListTile(
-                leading: Icon(
-                  Icons.folder_open_outlined,
-                  color: AppColors.primary,
-                  size: SizeConfig.r(24),
-                ),
-                title: Text(
-                  'Files',
-                  style: TextStyle(
-                    fontSize: SizeConfig.sp(15),
-                    color: AppColors.textDark,
-                  ),
-                ),
-                onTap: () => Navigator.pop(ctx, _UploadSource.files),
-              ),
-              ListTile(
-                title: Text(
-                  'Cancel',
+                SizedBox(height: SizeConfig.r(4)),
+                Text(
+                  kind == UploadPickKind.imageOnly
+                      ? 'Take a photo, choose from gallery, or pick an image file.'
+                      : 'Take a photo, choose from gallery, or pick a file (image or PDF).',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: SizeConfig.sp(15),
+                    fontSize: SizeConfig.sp(13),
                     color: AppColors.textMedium,
                   ),
                 ),
-                onTap: () => Navigator.pop(ctx),
-              ),
-            ],
+                SizedBox(height: SizeConfig.r(8)),
+                ListTile(
+                  leading: Icon(
+                    Icons.photo_camera_outlined,
+                    color: AppColors.primary,
+                    size: SizeConfig.r(24),
+                  ),
+                  title: Text(
+                    'Take photo',
+                    style: TextStyle(
+                      fontSize: SizeConfig.sp(15),
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(ctx, _UploadSource.camera),
+                ),
+                ListTile(
+                  leading: Icon(
+                    Icons.photo_library_outlined,
+                    color: AppColors.primary,
+                    size: SizeConfig.r(24),
+                  ),
+                  title: Text(
+                    'Photo gallery',
+                    style: TextStyle(
+                      fontSize: SizeConfig.sp(15),
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(ctx, _UploadSource.gallery),
+                ),
+                ListTile(
+                  leading: Icon(
+                    Icons.folder_open_outlined,
+                    color: AppColors.primary,
+                    size: SizeConfig.r(24),
+                  ),
+                  title: Text(
+                    'Files',
+                    style: TextStyle(
+                      fontSize: SizeConfig.sp(15),
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(ctx, _UploadSource.files),
+                ),
+                ListTile(
+                  title: Text(
+                    'Cancel',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: SizeConfig.sp(15),
+                      color: AppColors.textMedium,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(ctx),
+                ),
+              ],
+            ),
           ),
         ),
       );
